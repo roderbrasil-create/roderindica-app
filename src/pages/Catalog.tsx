@@ -1242,6 +1242,18 @@ export default function Catalog() {
           }
         }
 
+        // 30/11/2026 (Jeferson): o engate 6000.7000.0015 também serve na CASE CX220. UMA vez (a marca no produto evita refazer).
+        const engateCx220 = data.find(p => p.id === 'engate-rapido-hidraulico-dhg');
+        if (engateCx220 && (isAdmin || isManager) && !(engateCx220 as any).cx220_engate_2026_11_30) {
+          const modelosCx = (engateCx220.models || []).map((m: any) => {
+            const maq = String(m?.technical_specs?.maquina || '');
+            if (m?.technical_specs?.codigo_roder !== '6000.7000.0015' || /CX\s*220/i.test(maq)) return m;
+            return { ...m, technical_specs: { ...m.technical_specs, maquina: `${maq}, CASE CX220` } };
+          });
+          updateDoc(doc(db, 'products', engateCx220.id), { models: modelosCx, cx220_engate_2026_11_30: true })
+            .catch(err => console.warn('Não consegui incluir a CASE CX220 no engate:', err));
+        }
+
         // Engate Rápido Hidráulico (escavadeira): cria uma vez
         if ((isAdmin || isManager) && data.length > 0 && !data.some(p => p.id === 'engate-rapido-hidraulico-dhg' || (p.name || '').toLowerCase().trim() === 'engate rápido hidráulico')) {
           addEngateHidraulico();
@@ -1529,7 +1541,7 @@ export default function Catalog() {
           modelo('6000.7000.0012', 'DHG-06', 'PINO 65 x 255 x 365 mm', 'XCMG 150'),
           modelo('6000.7000.0013', 'DHG-08', 'PINO 80 x 337 x 475 mm', 'XCMG 225'),
           modelo('6000.7000.0014', 'DHG-08', 'PINO 80 x 310 x 445 mm', 'CAT 320D/GC/NG'),
-          modelo('6000.7000.0015', 'DHG-08', 'PINO 80 x 330 x 460 mm', 'HYUNDAI 210/220, PC210/200, SANY 215, VOLVO 220'),
+          modelo('6000.7000.0015', 'DHG-08', 'PINO 80 x 330 x 460 mm', 'HYUNDAI 210/220, PC210/200, SANY 215, VOLVO 220, CASE CX220'),
           modelo('6000.7000.0016', 'DHG-06', 'PINO 60 x 260 x 375 mm', 'PC130'),
         ],
       });
