@@ -6,6 +6,7 @@ import { ouvirDocumentos, PedidoDocumento, instalarInterceptor, abrirForaDoApp, 
 import { useVoltarFecha } from '../../lib/useVoltarFecha';
 import { usePodeBaixarDocumento } from '../../lib/podeEnviarFicha';
 import { ZoomRolagem } from './ZoomRolagem';
+import { fichaComTexto, montarCamadaTexto } from '../../lib/camadaTextoPdf';
 
 // Leitor de PDF, foto e vídeo dentro do app, com "Voltar" sempre visível no alto.
 // Desenha os PDFs com o pdf.js: o leitor nativo do iPhone dentro de um quadro mostra
@@ -97,6 +98,7 @@ export default function LeitorDocumento() {
   const [videoComErro, setVideoComErro] = useState('');
   const paginasRef = useRef<HTMLDivElement>(null);
   const docRef = useRef<any>(null);
+  const pdfjsRef = useRef<any>(null);
 
   useEffect(() => {
     instalarInterceptor();
@@ -161,6 +163,7 @@ export default function LeitorDocumento() {
         const caminho = `${window.location.origin}/pdfjs/pdf.min.mjs`;
         const pdfjs: any = await import(/* @vite-ignore */ caminho);
         pdfjs.GlobalWorkerOptions.workerSrc = '/pdfjs/pdf.worker.min.mjs';
+        pdfjsRef.current = pdfjs;
         // o pdf.js consome o buffer: guarda uma cópia para o botão de baixar
         setArquivo({ dados: arq.dados.slice(0), tipo: 'application/pdf' });
         const docPdf = await pdfjs.getDocument({ data: new Uint8Array(arq.dados) }).promise;
@@ -205,6 +208,19 @@ export default function LeitorDocumento() {
         canvas.height = Math.floor(vp.height);
         canvas.style.width = `${Math.floor(largura)}px`;
         canvas.style.height = `${Math.floor(base.height * escala)}px`;
+        if (fichaComTexto(pedido?.url || '')) {
+          // Ficha com texto selecionável: a imagem e a camada de texto ficam juntas numa caixa do tamanho da página
+          const caixa = document.createElement('div');
+          caixa.className = 'relative mx-auto mb-3 bg-white shadow-md';
+          caixa.style.width = canvas.style.width;
+          caixa.style.height = canvas.style.height;
+          canvas.className = 'block';
+          caixa.appendChild(canvas);
+          destino.appendChild(caixa);
+          await pagina.render({ canvasContext: canvas.getContext('2d')!, viewport: vp }).promise;
+          try { await montarCamadaTexto(pdfjsRef.current, pagina, escala, caixa); } catch { /* sem texto: fica só a imagem */ }
+          continue;
+        }
         canvas.className = 'block mx-auto bg-white shadow-md mb-3';
         destino.appendChild(canvas);
         await pagina.render({ canvasContext: canvas.getContext('2d')!, viewport: vp }).promise;
