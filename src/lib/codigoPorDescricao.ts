@@ -21,3 +21,12 @@ export function codigoPorDescricao(descricao: string, itens: { code?: string; de
   }).map(i => String(i.code).trim()));
   return parecidos.size === 1 ? [...parecidos][0]! : '';
 }
+
+/** Código de um item da lista "Em importação": o do próprio item; item vindo do Roder Vision sem código mostra "-"
+ *  (não adivinha pelo estoque); item cadastrado à mão ainda tenta pela descrição, como sempre. */
+export function codigoDaImportacao(item: any, estoque: { code?: string; description?: string }[] = []): string {
+  const proprio = String(item?.code || '').trim();
+  if (proprio) return proprio;
+  if (item?.origem_envio === 'roder_vision') return '-';
+  return codigoPorDescricao(item?.description, estoque) || '-';
+}

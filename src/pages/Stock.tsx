@@ -78,7 +78,7 @@ import { scanStockPDF } from '../services/geminiService';
 import { notifyStockUpdate } from '../services/emailService';
 import { StockPdfExportModal } from '../components/stock/StockPdfExportModal';
 import { addDocE, updateDocE, deleteDocE, writeBatchE, useEstoqueSoLeitura, MENSAGEM_SO_LEITURA, estaSoLeitura, parceiroNaoReserva } from '../lib/estoqueSoLeitura';
-import { codigoPorDescricao } from '../lib/codigoPorDescricao';
+import { codigoPorDescricao, codigoDaImportacao } from '../lib/codigoPorDescricao';
 
 const DEFAULT_FAE_IMPORTS = [
   {
@@ -1455,7 +1455,7 @@ export default function Stock() {
     if (!searchTerm) return true;
     const term = searchTerm.toLowerCase().trim();
     const cleanDesc = (item.description || '').toLowerCase();
-    const cleanCode = (findCodeForDescription(item.description, items) || '').toLowerCase();
+    const cleanCode = (codigoDaImportacao(item, items) || '').toLowerCase();
     return cleanDesc.includes(term) || cleanCode.includes(term);
   });
 
@@ -1648,7 +1648,7 @@ export default function Stock() {
                     )}
                     title="Estoque unificado da fábrica (Matriz, FAE e Acessórios)"
                   >
-                    <span className="font-black text-[10px] md:text-[11px]">FÁBRICA</span>
+                    <span className="font-black text-[10px] md:text-[11px]">ESTOQUE FÁBRICA</span>
                     <div className="flex items-center gap-1">
                       <div className={cn(
                         "px-1 py-0.5 rounded-full text-[7.5px] md:text-[8.5px] font-bold whitespace-nowrap",
@@ -1677,7 +1677,7 @@ export default function Stock() {
                     )}
                     title="Estoque da filial Sinop / MT"
                   >
-                    <span className="font-black text-[10px] md:text-[11px]">SINOP</span>
+                    <span className="font-black text-[10px] md:text-[11px]">ESTOQUE SINOP</span>
                     <div className="flex items-center gap-1">
                       <div className={cn(
                         "px-1 py-0.5 rounded-full text-[7.5px] md:text-[8.5px] font-bold whitespace-nowrap",
@@ -1704,9 +1704,9 @@ export default function Stock() {
                         ? "bg-yellow-400 hover:bg-yellow-500 text-black border-yellow-500 hover:text-black font-extrabold shadow-md" 
                         : "bg-white text-slate-600 border-slate-300 hover:bg-orange-50/50 hover:border-yellow-300"
                     )}
-                    title="Equipamentos em Importação FAE"
+                    title="Equipamentos em importação"
                   >
-                    <span className="font-extrabold text-[10px] md:text-[11px]">IMPORTAÇÃO FAE</span>
+                    <span className="font-extrabold text-[10px] md:text-[11px]">EM IMPORTAÇÃO</span>
                     <div className="flex items-center gap-1">
                       <div className={cn(
                         "px-1 py-0.5 rounded-full text-[7.5px] md:text-[8.5px] font-bold whitespace-nowrap",
@@ -1728,7 +1728,7 @@ export default function Stock() {
                   <div className="relative w-full">
                     <Search className="absolute left-2.5 sm:left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 sm:h-4 sm:w-4 text-muted-foreground" />
                     <Input 
-                      placeholder={activeTab === 'importacao_fae' ? 'Buscar na Importação FAE...' : activeTab === 'sinop' ? 'Buscar no Estoque Sinop...' : 'Buscar no Estoque Fábrica...'}
+                      placeholder={activeTab === 'importacao_fae' ? 'Buscar na importação...' : activeTab === 'sinop' ? 'Buscar no Estoque Sinop...' : 'Buscar no Estoque Fábrica...'}
                       className="pl-8 pr-8 sm:pl-10 sm:pr-10 h-8 sm:h-10 text-xs sm:text-sm bg-white border-2 border-slate-300 focus:border-orange-500 rounded-lg sm:rounded-xl shadow-sm transition-all font-medium w-full"
                       value={searchTerm}
                       onChange={(e) => setSearchTerm(e.target.value)}
@@ -1850,7 +1850,7 @@ export default function Stock() {
                     </TableRow>
                   ) : (
                     sortedImportItems.map((item) => {
-                      const code = item.code || findCodeForDescription(item.description, items) || '-';
+                      const code = codigoDaImportacao(item, items);
                       const itemReservations = (reservations || [])
                         .filter(r => r && r.stock_imports_fae_id === item.id && r.status === 'active');
                       const reservedQty = itemReservations.reduce((acc, r) => acc + (Number(r.quantity_reserved) || 0), 0);
@@ -2380,7 +2380,7 @@ export default function Stock() {
               </div>
             ) : (
               sortedImportItems.map((item) => {
-                const code = item.code || findCodeForDescription(item.description, items) || '-';
+                const code = codigoDaImportacao(item, items);
                 const itemReservations = (reservations || [])
                   .filter(r => r && r.stock_imports_fae_id === item.id && r.status === 'active');
                 const reservedQty = itemReservations.reduce((acc, r) => acc + (Number(r.quantity_reserved) || 0), 0);
@@ -3847,7 +3847,7 @@ export default function Stock() {
             )}
           >
             <FileText className={cn("h-5 w-5 transition-transform", activeTab === 'sinop' ? "text-primary scale-110 stroke-[2.5]" : "text-slate-400")} />
-            <span className="text-[8.5px] uppercase tracking-wide font-black text-center whitespace-normal leading-tight">Sinop</span>
+            <span className="text-[8.5px] uppercase tracking-wide font-black text-center whitespace-normal leading-tight">Estoque Sinop</span>
             {activeTab === 'sinop' && (
               <span className="absolute top-1 right-1 w-1.5 h-1.5 bg-orange-500 rounded-full animate-ping" />
             )}
@@ -3864,7 +3864,7 @@ export default function Stock() {
             )}
           >
             <Globe className={cn("h-5 w-5 transition-transform", activeTab === 'importacao_fae' ? "text-primary scale-110 stroke-[2.5]" : "text-slate-400")} />
-            <span className="text-[8.5px] uppercase tracking-wide font-black text-center whitespace-normal leading-tight">Importação FAE</span>
+            <span className="text-[8.5px] uppercase tracking-wide font-black text-center whitespace-normal leading-tight">Em importação</span>
             {activeTab === 'importacao_fae' && (
               <span className="absolute top-1 right-1 w-1.5 h-1.5 bg-orange-500 rounded-full animate-ping" />
             )}

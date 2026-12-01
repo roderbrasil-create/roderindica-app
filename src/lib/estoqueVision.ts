@@ -181,11 +181,11 @@ export function planejarEstoque(existentes: ItemExistente[], reservados: Set<str
 }
 
 // ---------- Importações em trânsito ----------
-export type ItemImportacaoEnvio = { descricao: string; quantidade: number; embarque: string; chegada: string };
-export type ImportacaoExistente = { id: string; description?: string; quantity?: number; embarque?: string; chegada?: string; embarque_iso?: string; chegada_iso?: string };
+export type ItemImportacaoEnvio = { codigo: string; descricao: string; quantidade: number; embarque: string; chegada: string };
+export type ImportacaoExistente = { id: string; code?: string; description?: string; quantity?: number; embarque?: string; chegada?: string; embarque_iso?: string; chegada_iso?: string };
 export type PlanoImportacoes = {
-  criar: { description: string; quantity: number; embarque: string; chegada: string; embarque_iso: string; chegada_iso: string }[];
-  atualizar: { id: string; quantity: number; embarque: string; chegada: string; embarque_iso: string; chegada_iso: string }[];
+  criar: { code: string; description: string; quantity: number; embarque: string; chegada: string; embarque_iso: string; chegada_iso: string }[];
+  atualizar: { id: string; code: string; quantity: number; embarque: string; chegada: string; embarque_iso: string; chegada_iso: string }[];
   remover: string[];
   preservados: string[]; // sumiram da lista, mas têm reserva ativa
 };
@@ -200,6 +200,17 @@ export function dataParaTela(iso: string): string {
 }
 const normDesc = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase().replace(/[^A-Z0-9]+/g, ' ').trim();
 
+/** Aceita AAAA-MM-DD, AAAA-MM-DDTHH:MM... e DD/MM/AAAA. Vazio -> ''. Outra coisa -> null (recusa). */
+function dataIso(v: any): string | null {
+  const t = txt(v, 40);
+  if (!t) return '';
+  const iso = t.match(/^(\d{4}-\d{2}-\d{2})(?:[T ].*)?$/);
+  if (iso) return iso[1]!;
+  const br = t.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+  if (br) return `${br[3]}-${br[2]}-${br[1]}`;
+  return null;
+}
+
 export function lerEnvioImportacoes(c: any): { ok: true; itens: ItemImportacaoEnvio[] } | { ok: false; erro: string } {
   if (!Array.isArray(c?.itens)) return { ok: false, erro: 'itens precisa ser uma lista' };
   if (c.itens.length > 1000) return { ok: false, erro: 'itens demais (máximo 1000)' };
@@ -208,15 +219,20 @@ export function lerEnvioImportacoes(c: any): { ok: true; itens: ItemImportacaoEn
     const descricao = txt(i?.descricao);
     const quantidade = qtd(i?.quantidade);
     if (!descricao || quantidade <= 0) continue;
-    const embarque = txt(i?.embarque, 10);
-    const chegada = txt(i?.chegada, 10);
-    if ((embarque && !DATA_ISO.test(embarque)) || (chegada && !DATA_ISO.test(chegada))) return { ok: false, erro: `data fora do formato AAAA-MM-DD em "${descricao}"` };
-    itens.push({ descricao, quantidade, embarque, chegada });
+    const embarque = dataIso(i?.embarque);
+    const chegada = dataIso(i?.chegada);
+    if (embarque === null || chegada === null) return { ok: false, erro: `data fora do formato AAAA-MM-DD em "${descricao}"` };
+    itens.push({ codigo: txt(i?.codigo, 60), descricao, quantidade, embarque, chegada });
   }
   return { ok: true, itens };
 }
 
-/** Substitui a lista inteira. Casa pelo texto da descrição + chegada (na ordem), para manter o id das reservas. */
+/**
+ * Substitui a lista inteira: o que não veio no envio sai (menos o que tem reserva ativa).
+ * Quem diferencia os itens é o CÓDIGO: item com código só casa com o mesmo código (nunca soma nem junta por
+ * descrição parecida). Item sem código casa por descrição + chegada, e só com registro que também não tem código.
+ * Registro antigo sem código pode ser aproveitado por item com código da mesma descrição + chegada (mantém reserva).
+ */
 export function planejarImportacoes(existentes: ImportacaoExistente[], reservados: Set<string>, itens: ItemImportacaoEnvio[]): PlanoImportacoes {
   const plano: PlanoImportacoes = { criar: [], atualizar: [], remover: [], preservados: [] };
   const livres = [...existentes];
@@ -224,14 +240,29 @@ export function planejarImportacoes(existentes: ImportacaoExistente[], reservado
     const idx = livres.findIndex(pred);
     return idx >= 0 ? livres.splice(idx, 1)[0] : null;
   };
-  for (const i of itens) {
+  const cod = (v: any) => String(v || '').trim().toUpperCase();
+  const descDe = (e: ImportacaoExistente) => normDesc(String(e.description || ''));
+  // 1ª passada: itens com código casam só pelo código
+  const alvos = new Map<number, ImportacaoExistente | null>();
+  itens.forEach((i, n) => { if (cod(i.codigo)) alvos.set(n, pega(e => cod(e.code) === cod(i.codigo))); });
+  // 2ª passada: aproveita registro antigo SEM código (mesma descrição + chegada) para itens com código novo
+  itens.forEach((i, n) => {
+    if (!cod(i.codigo) || alvos.get(n)) return;
+    alvos.set(n, pega(e => !cod(e.code) && descDe(e) === normDesc(i.descricao) && (e.chegada_iso || '') === i.chegada));
+  });
+  // 3ª passada: itens sem código casam por descrição (+ chegada) só com registro sem código
+  itens.forEach((i, n) => {
+    if (cod(i.codigo)) return;
     const d = normDesc(i.descricao);
-    const alvo = pega(e => normDesc(String(e.description || '')) === d && (e.chegada_iso || '') === i.chegada)
-      ?? pega(e => normDesc(String(e.description || '')) === d);
-    const campos = { quantity: i.quantidade, embarque: dataParaTela(i.embarque), chegada: dataParaTela(i.chegada), embarque_iso: i.embarque, chegada_iso: i.chegada };
+    alvos.set(n, pega(e => !cod(e.code) && descDe(e) === d && (e.chegada_iso || '') === i.chegada)
+      ?? pega(e => !cod(e.code) && descDe(e) === d));
+  });
+  itens.forEach((i, n) => {
+    const alvo = alvos.get(n);
+    const campos = { code: String(i.codigo || '').trim(), quantity: i.quantidade, embarque: dataParaTela(i.embarque), chegada: dataParaTela(i.chegada), embarque_iso: i.embarque, chegada_iso: i.chegada };
     if (alvo) plano.atualizar.push({ id: alvo.id, ...campos });
     else plano.criar.push({ description: i.descricao, ...campos });
-  }
+  });
   for (const e of livres) {
     if (reservados.has(e.id)) plano.preservados.push(e.id);
     else plano.remover.push(e.id);
@@ -328,7 +359,9 @@ export function planejarReservas(existentes: ReservaExistente[], itensEstoque: I
     dados.expires_at = validade;
     if (i.importacao) {
       const d = normDesc(i.descricao);
-      const imp = importacoes.find(x => normDesc(String(x.description || '')) === d && (!i.chegada || (x.chegada_iso || '') === i.chegada))
+      const codI = String(i.codigo || '').trim().toUpperCase();
+      const imp = (codI ? importacoes.find(x => String((x as any).code || '').trim().toUpperCase() === codI) : undefined)
+        ?? importacoes.find(x => normDesc(String(x.description || '')) === d && (!i.chegada || (x.chegada_iso || '') === i.chegada))
         ?? importacoes.find(x => normDesc(String(x.description || '')) === d);
       dados.is_import_fae = true;
       dados.stock_imports_fae_id = imp?.id ?? null;

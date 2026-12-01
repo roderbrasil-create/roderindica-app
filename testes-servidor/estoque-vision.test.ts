@@ -61,7 +61,8 @@ test('IMPORTAÇÕES: substitui a lista e preserva item com reserva', () => {
   assert.deepEqual(p.criar.map(c => c.description), ['FAE NOVO']);
   assert.deepEqual(p.preservados, ['i2']);
   assert.deepEqual(p.remover, ['i3']);
-  assert.equal(lerEnvioImportacoes({ itens: [{ descricao: 'X', quantidade: 1, chegada: '20/06/2026' }] }).ok, false);
+  assert.equal(lerEnvioImportacoes({ itens: [{ descricao: 'X', quantidade: 1, chegada: 'junho' }] }).ok, false);
+  assert.equal((lerEnvioImportacoes({ itens: [{ descricao: 'X', quantidade: 1, chegada: '20/06/2026' }] }) as any).itens[0].chegada, '2026-06-20');
 });
 
 test('datas e chaves', () => {
@@ -296,4 +297,30 @@ test('CÓDIGO POR DESCRIÇÃO: UML 125 sem rotor (0044) e com rotor BL (0050) nu
   // só um serve: devolve esse
   assert.equal(codigoPorDescricao('TRITURADOR FLORESTAL FAE UML/S/EX/VT 125', [itens[1]!]), '6000.2000.0050');
   assert.equal(codigoPorDescricao('', itens), '');
+});
+
+test('IMPORTAÇÕES: lista substituída inteira, o código diferencia e descrições parecidas não se juntam', () => {
+  const ex = [
+    { id: 'a', code: '6000.2000.0014', description: 'FAE UML/S/EX/VT-125', quantity: 1, chegada_iso: '2026-12-19' },
+    { id: 'b', code: '6000.2000.0099', description: 'ITEM QUE SAIU', quantity: 1, chegada_iso: '2026-12-19' },
+    { id: 'c', description: 'FAE - ITENS DIVERSOS', quantity: 1, chegada_iso: '2026-07-29' },
+  ];
+  const r = lerEnvioImportacoes({ itens: [
+    { codigo: '6000.2000.0014', descricao: 'FAE UML/S/EX/VT-125', quantidade: 2, embarque: '2026-10-12', chegada: '2026-12-19' },
+    { codigo: '6000.2000.0015', descricao: 'FAE UML/S/EX/VT-125', quantidade: 1, embarque: '2026-10-12', chegada: '2026-12-19' },
+    { codigo: '', descricao: 'FAE - ITENS DIVERSOS', quantidade: 1, embarque: '', chegada: '2026-07-29' },
+  ] });
+  assert.ok(r.ok);
+  const p = planejarImportacoes(ex, new Set(), (r as any).itens);
+  assert.deepEqual(p.atualizar.map(u => [u.id, u.code, u.quantity]), [['a', '6000.2000.0014', 2], ['c', '', 1]]);
+  assert.deepEqual(p.criar.map(c => [c.code, c.quantity]), [['6000.2000.0015', 1]]); // mesma descrição, outro código: item separado
+  assert.deepEqual(p.remover, ['b']); // não veio no envio: sai
+});
+
+test('IMPORTAÇÕES: registro antigo sem código é aproveitado pelo item com código (mantém a reserva)', () => {
+  const ex = [{ id: 'x', description: 'FAE RCU55', quantity: 1, chegada_iso: '2026-12-19' }];
+  const r = lerEnvioImportacoes({ itens: [{ codigo: 'RCU-1', descricao: 'FAE RCU55', quantidade: 1, chegada: '2026-12-19' }] });
+  const p = planejarImportacoes(ex, new Set(['x']), (r as any).itens);
+  assert.deepEqual(p.atualizar.map(u => [u.id, u.code]), [['x', 'RCU-1']]);
+  assert.equal(p.criar.length, 0);
 });

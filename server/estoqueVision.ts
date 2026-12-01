@@ -1,6 +1,6 @@
 // Roder Vision -> Indica: POST /api/public/hooks/estoque
 // Corpo { tipo:"estoque", origem, filial, enviado_em, itens:[{codigo, descricao, quantidade}] }
-//    ou { tipo:"importacoes", enviado_em, itens:[{descricao, quantidade, embarque, chegada}] } (datas AAAA-MM-DD).
+//    ou { tipo:"importacoes", enviado_em, itens:[{codigo, descricao, quantidade, embarque, chegada}] } (datas AAAA-MM-DD).
 // Resposta do estoque: { ok, origem, filial, criados, atualizados, removidos, mantidos_por_reserva } (alterados = atualizados, por compatibilidade).
 // Reservas em importação: stock_reservations com stock_imports_fae_id (is_import_fae) ativas nunca perdem o item.
 // Autenticação: a MESMA assinatura do CRM em /api/crm/eventos: X-Roder-Timestamp e
