@@ -5,7 +5,7 @@ import { collection, query, onSnapshot, orderBy, addDoc, updateDoc, doc, deleteD
 import { db, storage, auth } from '../lib/firebase';
 import { CryptoService } from '../lib/CryptoService';
 import { AuditService, AuditAction } from '../lib/AuditService';
-import { corrigirFaixaCmf500UmaVez, corrigirFaixaCmf800UmaVez, corrigirEspecificacoesGtUmaVez, trazerFichaGt400ParaOAppUmaVez, trazerFichasGt280e360ParaOAppUmaVez, fichaPorModeloGcrUmaVez, rotatorPressaoFluxoGcrUmaVez, fichaCmf600UmaVez, fichasGarraFlorestalUmaVez, aberturaR1000UmaVez, fichaMiniSkidderUmaVez } from '../lib/migracaoFaixaCmf500';
+import { corrigirFaixaCmf500UmaVez, corrigirFaixaCmf800UmaVez, corrigirEspecificacoesGtUmaVez, trazerFichaGt400ParaOAppUmaVez, trazerFichasGt280e360ParaOAppUmaVez, fichaPorModeloGcrUmaVez, rotatorPressaoFluxoGcrUmaVez, fichaCmf600UmaVez, fichasGarraFlorestalUmaVez, aberturaR1000UmaVez, fichaMiniSkidderUmaVez, fichaHighTipUmaVez } from '../lib/migracaoFaixaCmf500';
 import { Product } from '../types';
 import { Card, CardContent, CardHeader, CardTitle, CardFooter } from '../components/ui/card';
 import { Button } from '../components/ui/button';
@@ -1100,6 +1100,7 @@ export default function Catalog() {
         fichasGarraFlorestalUmaVez(data, db);
         aberturaR1000UmaVez(data, db);
         fichaMiniSkidderUmaVez(data, db);
+        fichaHighTipUmaVez(data, db);
         rotatorPressaoFluxoGcrUmaVez(data, db);
         // Ficha ou vídeo salvo como link do Google Drive pede login e não abre para parceiro nem cliente.
         // Só avisa a diretoria (uma vez por abertura), dizendo quais equipamentos precisam de arquivo no app.
@@ -3827,7 +3828,9 @@ export default function Catalog() {
                          lowerContextDesc.includes('destocador') || 
                          lowerContextPdfUrl.includes('destocador');
 
-    const isHighTip = !isProlongador && !isDestocador && (
+    // Fichas novas da High Tip (PDF da Roder, 01/12/2026): abrem como PDF e valem mais que a tela antiga
+    const fichaHighTipPdf = [lowerUrl, lowerContextPdfUrl, (padrao?.model?.pdf_url || '').toLowerCase()].some(u => u.includes('/catalogo/high-tip/'));
+    const isHighTip = !fichaHighTipPdf && !isProlongador && !isDestocador && (
                       containsHighTipKeyword(lowerUrl) || 
                       containsHighTipKeyword(lowerModelName) || 
                       containsHighTipKeyword(lowerViewingName) || 
@@ -4021,9 +4024,11 @@ export default function Catalog() {
     // "Ficha" do modelo sem ficha própria: a ficha padrão em PDF (o PDF do site fica num link dentro dela)
     // PDF próprio da Roder (ex.: GR600/GR800, GCR) vale mais que a ficha padrão automática
     // Só a ficha do MODELO conta (o link do produto costuma ser o catálogo da linha)
-    const linkProprio = padrao
+    // High Tip: o card principal abre a ficha completa (a do produto); o modelo abre a de uma página
+    const linkHighTipPrincipal = padrao?.geral && fichaHighTipPdf && ehFichaPropria(padrao.product?.pdf_url) ? padrao.product.pdf_url : '';
+    const linkProprio = linkHighTipPrincipal || (padrao
       ? (ehFichaPropria(padrao.model?.pdf_url) ? padrao.model.pdf_url : '')
-      : (ehFichaPropria(url) ? url : '');
+      : (ehFichaPropria(url) ? url : ''));
     // Garra traçadora com ficha nova (GT 600X): abre a ficha pronta em vez da padrão automática
     // A ficha oficial das GT vale mais que qualquer link salvo no cadastro (a GT 400 tinha link do Drive, que pede login)
     const chaveGt = padrao ? chaveFichaGt(padrao.model?.name) : null;

@@ -246,3 +246,22 @@ export async function fichaMiniSkidderUmaVez(data: any[], db: any) {
     console.error('Ficha do Mini Skidder falhou:', err);
   }
 }
+
+// Ficha da Caçamba High Tip: o modelo antigo (tela gerada no Google AI Studio) sai e entram os dois PDFs novos,
+// enviados pelo Jeferson em 01/12/2026. A completa (3 páginas) fica no card principal; a de uma página,
+// que serve para qualquer tamanho, fica em todos os modelos.
+export async function fichaHighTipUmaVez(data: any[], db: any) {
+  try {
+    const marca = doc(db, 'settings', 'migracao_high_tip_fichas_2026_12_01');
+    if ((await getDoc(marca)).exists()) return;
+    const prod = data.find(p => p.name === 'Caçamba High Tip');
+    if (!prod) return;
+    const completa = '/catalogo/high-tip/Ficha_Cacamba_High_Tip_Completa.pdf';
+    const modelo = '/catalogo/high-tip/Ficha_Cacamba_High_Tip_Modelo.pdf';
+    const modelos = (prod.models || []).map((m: any) => ({ ...m, pdf_url: modelo }));
+    await updateDoc(doc(db, 'products', prod.id), { pdf_url: completa, models: modelos });
+    await setDoc(marca, { feito_em: new Date().toISOString(), produto: prod.id, modelos: modelos.length });
+  } catch (err) {
+    console.error('Ficha da Caçamba High Tip falhou:', err);
+  }
+}
