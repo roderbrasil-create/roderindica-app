@@ -78,6 +78,7 @@ import { scanStockPDF } from '../services/geminiService';
 import { notifyStockUpdate } from '../services/emailService';
 import { StockPdfExportModal } from '../components/stock/StockPdfExportModal';
 import { addDocE, updateDocE, deleteDocE, writeBatchE, useEstoqueSoLeitura, MENSAGEM_SO_LEITURA, estaSoLeitura, parceiroNaoReserva } from '../lib/estoqueSoLeitura';
+import { codigoPorDescricao } from '../lib/codigoPorDescricao';
 
 const DEFAULT_FAE_IMPORTS = [
   {
@@ -441,16 +442,7 @@ export default function Stock() {
       .replace(/chanf/gi, 'FLORESTAL');
   };
 
-  const findCodeForDescription = (description: string, stockItems: StockItem[]) => {
-    if (!description) return '';
-    const cleanDesc = description.toLowerCase().replace(/[\/\s-]/g, '').trim();
-    // Try to find a stock item with matching description or code details
-    const matched = stockItems.find(item => {
-      const itemClean = (item.description || '').toLowerCase().replace(/[\/\s-]/g, '').trim();
-      return itemClean.includes(cleanDesc) || cleanDesc.includes(itemClean);
-    });
-    return matched ? matched.code : '';
-  };
+  const findCodeForDescription = (description: string, stockItems: StockItem[]) => codigoPorDescricao(description, stockItems);
 
   const lastUpdates = {
     fabrica: (items || []).filter(i => {

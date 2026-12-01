@@ -244,6 +244,7 @@ import { cn, safeFormatDate } from '../lib/utils';
 import { StockItem, StockReservation, StockSale, StockImportFAE } from '../types';
 import { usePWA } from '../contexts/PWAContext';
 import { addDocE, updateDocE, deleteDocE, writeBatchE, useEstoqueSoLeitura, MENSAGEM_SO_LEITURA, estaSoLeitura, parceiroNaoReserva } from '../lib/estoqueSoLeitura';
+import { codigoPorDescricao } from '../lib/codigoPorDescricao';
 
 export default function PublicStock() {
   const navigate = useNavigate();
@@ -749,15 +750,7 @@ export default function PublicStock() {
     return () => unsubscribe();
   }, []);
 
-  const findCodeForDescription = (desc: string, allItems: StockItem[] = []) => {
-    if (!desc) return '';
-    const norm = desc.toLowerCase().trim().replace(/[\/\-\s]/g, '');
-    const found = allItems.find(i => {
-      const iNorm = (i.description || '').toLowerCase().trim().replace(/[\/\-\s]/g, '');
-      return iNorm && (iNorm.includes(norm) || norm.includes(iNorm));
-    });
-    return found ? found.code : '';
-  };
+  const findCodeForDescription = (desc: string, allItems: StockItem[] = []) => codigoPorDescricao(desc, allItems);
 
   const isTeamMember = !!(profile && (
     isAdmin || 

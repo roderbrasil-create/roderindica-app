@@ -282,3 +282,18 @@ test('ESTOQUE POR ABA: dois documentos do mesmo código com reserva somam as res
   assert.equal(db.colecoes.stock_items.b, undefined);
   assert.equal(db.colecoes.stock_items.a.quantity, 3);
 });
+
+test('CÓDIGO POR DESCRIÇÃO: UML 125 sem rotor (0044) e com rotor BL (0050) nunca se misturam', async () => {
+  const { codigoPorDescricao } = await import('../src/lib/codigoPorDescricao');
+  const itens = [
+    { code: '6000.2000.0044', description: 'TRITURADOR FLORESTAL FAE UML/S/EX/VT 125 (014300125)' },
+    { code: '6000.2000.0050', description: 'TRITURADOR FLORESTAL FAE UML/S/EX/VT 125 (014300125) COM ROTOR BL' },
+  ];
+  assert.equal(codigoPorDescricao('TRITURADOR FLORESTAL FAE UML/S/EX/VT 125 (014300125)', itens), '6000.2000.0044');
+  assert.equal(codigoPorDescricao('TRITURADOR FLORESTAL FAE UML/S/EX/VT 125 (014300125) COM ROTOR BL', itens), '6000.2000.0050');
+  // descrição curta que serve aos dois: não chuta
+  assert.equal(codigoPorDescricao('FAE UML/S/EX/VT-125', itens), '');
+  // só um serve: devolve esse
+  assert.equal(codigoPorDescricao('TRITURADOR FLORESTAL FAE UML/S/EX/VT 125', [itens[1]!]), '6000.2000.0050');
+  assert.equal(codigoPorDescricao('', itens), '');
+});
