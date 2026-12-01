@@ -5,7 +5,7 @@ import { collection, query, onSnapshot, orderBy, addDoc, updateDoc, doc, deleteD
 import { db, storage, auth } from '../lib/firebase';
 import { CryptoService } from '../lib/CryptoService';
 import { AuditService, AuditAction } from '../lib/AuditService';
-import { corrigirFaixaCmf500UmaVez, corrigirFaixaCmf800UmaVez, corrigirEspecificacoesGtUmaVez, trazerFichaGt400ParaOAppUmaVez, trazerFichasGt280e360ParaOAppUmaVez, fichaPorModeloGcrUmaVez, rotatorPressaoFluxoGcrUmaVez, fichaCmf600UmaVez, fichasGarraFlorestalUmaVez, aberturaR1000UmaVez, fichaMiniSkidderUmaVez, fichaHighTipUmaVez, fotoMaquinaHighTipUmaVez } from '../lib/migracaoFaixaCmf500';
+import { corrigirFaixaCmf500UmaVez, corrigirFaixaCmf800UmaVez, corrigirEspecificacoesGtUmaVez, trazerFichaGt400ParaOAppUmaVez, trazerFichasGt280e360ParaOAppUmaVez, fichaPorModeloGcrUmaVez, rotatorPressaoFluxoGcrUmaVez, fichaCmf600UmaVez, fichasGarraFlorestalUmaVez, aberturaR1000UmaVez, fichaMiniSkidderUmaVez, fichaHighTipUmaVez, fotoMaquinaHighTipUmaVez, codigoGsrUmaVez } from '../lib/migracaoFaixaCmf500';
 import { Product } from '../types';
 import { Card, CardContent, CardHeader, CardTitle, CardFooter } from '../components/ui/card';
 import { Button } from '../components/ui/button';
@@ -1106,6 +1106,7 @@ export default function Catalog() {
         fichaMiniSkidderUmaVez(data, db);
         fichaHighTipUmaVez(data, db);
         fotoMaquinaHighTipUmaVez(data, db);
+        codigoGsrUmaVez(data, db);
         rotatorPressaoFluxoGcrUmaVez(data, db);
         // Ficha ou vídeo salvo como link do Google Drive pede login e não abre para parceiro nem cliente.
         // Só avisa a diretoria (uma vez por abertura), dizendo quais equipamentos precisam de arquivo no app.
@@ -1527,8 +1528,8 @@ export default function Catalog() {
         is_blocked: false,
         created_at: new Date().toISOString(),
         models: [
-          modelo('gsr-400', 'GSR 400', f400, { capacidade: '400 litros', peso: '580 kg', carga_maxima: '4.000 kg', numero_unhas: '4', pressao_trabalho: '190 bar', rotator_compativel: '6 a 12 ton', maquina_base: 'Guindaste ou escavadeira até 14 ton', materiais: 'Domex 700, ponta Hardox 450' }),
-          modelo('gsr-600', 'GSR 600', f600, { capacidade: '600 litros', peso: '1.000 kg', carga_maxima: '6.000 kg', numero_unhas: '4', pressao_trabalho: '220 bar', rotator_compativel: 'IR10', maquina_base: 'Escavadeira até 22 ton', materiais: 'Domex 700, ponta Hardox 450' }),
+          modelo('gsr-400', 'GSR 400', f400, { codigo_roder: '1000.2083.0000 (sem rotator)', capacidade: '400 litros', peso: '580 kg', carga_maxima: '4.000 kg', numero_unhas: '4', pressao_trabalho: '190 bar', rotator_compativel: '6 a 12 ton', maquina_base: 'Guindaste ou escavadeira até 14 ton', materiais: 'Domex 700, ponta Hardox 450' }),
+          modelo('gsr-600', 'GSR 600', f600, { codigo_roder: '1000.2082.0000 (sem rotator)', capacidade: '600 litros', peso: '1.000 kg', carga_maxima: '6.000 kg', numero_unhas: '4', pressao_trabalho: '220 bar', rotator_compativel: 'IR10', maquina_base: 'Escavadeira até 22 ton', materiais: 'Domex 700, ponta Hardox 450' }),
         ],
       });
       toast.success('Garra Sucateira adicionada ao catálogo.');

@@ -283,3 +283,23 @@ export async function fotoMaquinaHighTipUmaVez(data: any[], db: any) {
     console.error('Foto da máquina na High Tip falhou:', err);
   }
 }
+
+// Garra Sucateira GSR: código Roder de cada modelo (tabela de preços 2026), sem rotator (01/12/2026, Jeferson).
+// Vale também para o cadastro que já foi criado antes: só acrescenta o código, o resto fica como está.
+export async function codigoGsrUmaVez(data: any[], db: any) {
+  try {
+    const marca = doc(db, 'settings', 'migracao_gsr_codigo_2026_12_01');
+    if ((await getDoc(marca)).exists()) return;
+    const prod = data.find(p => p.id === 'garra-sucateira-gsr' || (p.name || '') === 'Garra Sucateira');
+    if (!prod) return;
+    const codigos: Record<string, string> = { 'GSR 400': '1000.2083.0000 (sem rotator)', 'GSR 600': '1000.2082.0000 (sem rotator)' };
+    const modelos = (prod.models || []).map((m: any) => {
+      const cod = codigos[String(m.name || '').trim()];
+      return cod ? { ...m, technical_specs: { codigo_roder: cod, ...(m.technical_specs || {}) } } : m;
+    });
+    await updateDoc(doc(db, 'products', prod.id), { models: modelos });
+    await setDoc(marca, { feito_em: new Date().toISOString(), produto: prod.id });
+  } catch (err) {
+    console.error('Código da Garra Sucateira falhou:', err);
+  }
+}
