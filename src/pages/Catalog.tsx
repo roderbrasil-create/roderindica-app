@@ -760,6 +760,7 @@ function SortableProductCard({
 
 let rachadoraEmAndamento = false;
 let engateHidraulicoEmAndamento = false;
+let garraSucateiraEmAndamento = false;
 const fichasDoSiteEmAndamento = new Set<string>();
 const videosRcuEmAndamento = new Set<string>();
 
@@ -1259,6 +1260,11 @@ export default function Catalog() {
             .catch(err => console.warn('Não consegui incluir a CASE CX220 no engate:', err));
         }
 
+        // Garra Sucateira GSR (400 e 600): cria uma vez, com id fixo (nunca dois cadastros)
+        if ((isAdmin || isManager) && data.length > 0 && !data.some(p => p.id === 'garra-sucateira-gsr' || (p.name || '').toLowerCase().includes('sucateira'))) {
+          addGarraSucateira();
+        }
+
         // Engate Rápido Hidráulico (escavadeira): cria uma vez
         if ((isAdmin || isManager) && data.length > 0 && !data.some(p => p.id === 'engate-rapido-hidraulico-dhg' || (p.name || '').toLowerCase().trim() === 'engate rápido hidráulico')) {
           addEngateHidraulico();
@@ -1495,6 +1501,41 @@ export default function Catalog() {
       toast.success('Garra Clamshell GCR adicionada ao catálogo.');
     } catch (err) {
       console.error('Erro ao criar Garra Clamshell GCR:', err);
+    }
+  };
+
+  // Garra Sucateira GSR (01/12/2026): card principal com a ficha das duas garras e um card por modelo com a ficha própria.
+  const addGarraSucateira = async () => {
+    if (garraSucateiraEmAndamento) return;
+    garraSucateiraEmAndamento = true;
+    try {
+      const ref = doc(db, 'products', 'garra-sucateira-gsr');
+      if ((await getDoc(ref)).exists()) return;
+      const f400 = '/catalogo/sucateira/gsr400.png';
+      const f600 = '/catalogo/sucateira/gsr600.png';
+      const modelo = (id: string, name: string, foto: string, specs: Record<string, string>) => ({
+        id, name, base_value: 0, images: [foto], pdf_url: `/catalogo/sucateira/Ficha_Garra_Sucateira_${name.replace(' ', '')}.pdf`, technical_specs: specs
+      });
+      await setDoc(ref, {
+        name: 'Garra Sucateira',
+        description: 'A Garra Sucateira Roder (GSR) é projetada para manipular entulhos, restos de obras, sucatas em geral, ferros e papéis, com movimentação eficiente e segura das cargas. As pinças garantem mais produtividade e vida útil. Acopla em escavadeiras, guindastes ou gruas. Dois modelos: GSR 400 (400 litros, guindaste ou escavadeira até 14 t, rotator de 6 a 12 t) e GSR 600 (600 litros, escavadeira até 22 t, rotator IR10). Quatro unhas, em aço Domex 700 com ponta em Hardox 450. Dados indicativos: confirmar sempre na tabela de capacidade de levantamento da escavadeira.',
+        category: 'Movimentação de Materiais',
+        image_url: f600,
+        images: [f600, f400],
+        video_url: '',
+        pdf_url: '/catalogo/sucateira/Ficha_Garra_Sucateira_GSR.pdf',
+        is_blocked: false,
+        created_at: new Date().toISOString(),
+        models: [
+          modelo('gsr-400', 'GSR 400', f400, { capacidade: '400 litros', peso: '580 kg', carga_maxima: '4.000 kg', numero_unhas: '4', pressao_trabalho: '190 bar', rotator_compativel: '6 a 12 ton', maquina_base: 'Guindaste ou escavadeira até 14 ton', materiais: 'Domex 700, ponta Hardox 450' }),
+          modelo('gsr-600', 'GSR 600', f600, { capacidade: '600 litros', peso: '1.000 kg', carga_maxima: '6.000 kg', numero_unhas: '4', pressao_trabalho: '220 bar', rotator_compativel: 'IR10', maquina_base: 'Escavadeira até 22 ton', materiais: 'Domex 700, ponta Hardox 450' }),
+        ],
+      });
+      toast.success('Garra Sucateira adicionada ao catálogo.');
+    } catch (err) {
+      console.error('Erro ao criar Garra Sucateira:', err);
+    } finally {
+      garraSucateiraEmAndamento = false;
     }
   };
 
@@ -3833,7 +3874,7 @@ export default function Catalog() {
                          lowerContextPdfUrl.includes('destocador');
 
     // Fichas novas da High Tip (PDF da Roder, 01/12/2026): abrem como PDF e valem mais que a tela antiga
-    const fichaHighTipPdf = [lowerUrl, lowerContextPdfUrl, (padrao?.model?.pdf_url || '').toLowerCase()].some(u => u.includes('/catalogo/high-tip/'));
+    const fichaHighTipPdf = [lowerUrl, lowerContextPdfUrl, (padrao?.model?.pdf_url || '').toLowerCase()].some(u => u.includes('/catalogo/high-tip/') || u.includes('/catalogo/sucateira/'));
     const isHighTip = !fichaHighTipPdf && !isProlongador && !isDestocador && (
                       containsHighTipKeyword(lowerUrl) || 
                       containsHighTipKeyword(lowerModelName) || 
