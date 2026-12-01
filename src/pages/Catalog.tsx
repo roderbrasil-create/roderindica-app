@@ -5,7 +5,7 @@ import { collection, query, onSnapshot, orderBy, addDoc, updateDoc, doc, deleteD
 import { db, storage, auth } from '../lib/firebase';
 import { CryptoService } from '../lib/CryptoService';
 import { AuditService, AuditAction } from '../lib/AuditService';
-import { corrigirFaixaCmf500UmaVez, corrigirFaixaCmf800UmaVez, corrigirEspecificacoesGtUmaVez, trazerFichaGt400ParaOAppUmaVez, trazerFichasGt280e360ParaOAppUmaVez, fichaPorModeloGcrUmaVez, rotatorPressaoFluxoGcrUmaVez, fichaCmf600UmaVez, fichasGarraFlorestalUmaVez, aberturaR1000UmaVez, fichaMiniSkidderUmaVez, fichaHighTipUmaVez } from '../lib/migracaoFaixaCmf500';
+import { corrigirFaixaCmf500UmaVez, corrigirFaixaCmf800UmaVez, corrigirEspecificacoesGtUmaVez, trazerFichaGt400ParaOAppUmaVez, trazerFichasGt280e360ParaOAppUmaVez, fichaPorModeloGcrUmaVez, rotatorPressaoFluxoGcrUmaVez, fichaCmf600UmaVez, fichasGarraFlorestalUmaVez, aberturaR1000UmaVez, fichaMiniSkidderUmaVez, fichaHighTipUmaVez, fotoMaquinaHighTipUmaVez } from '../lib/migracaoFaixaCmf500';
 import { Product } from '../types';
 import { Card, CardContent, CardHeader, CardTitle, CardFooter } from '../components/ui/card';
 import { Button } from '../components/ui/button';
@@ -543,7 +543,10 @@ function SortableProductCard({
               onSelectModels(product);
             }}
           >
-            {product.image_url ? (
+            {Array.isArray(product.images) && product.images.length > 1 ? (
+              // Produto com mais de uma foto no card principal (ex.: High Tip): troca sozinha
+              <ImageCarousel images={product.images} zoom={product.image_zoom || 1} objectFit="contain" />
+            ) : product.image_url ? (
               <SmartImage 
                 src={product.image_url} 
                 alt={product.name} 
@@ -1101,6 +1104,7 @@ export default function Catalog() {
         aberturaR1000UmaVez(data, db);
         fichaMiniSkidderUmaVez(data, db);
         fichaHighTipUmaVez(data, db);
+        fotoMaquinaHighTipUmaVez(data, db);
         rotatorPressaoFluxoGcrUmaVez(data, db);
         // Ficha ou vídeo salvo como link do Google Drive pede login e não abre para parceiro nem cliente.
         // Só avisa a diretoria (uma vez por abertura), dizendo quais equipamentos precisam de arquivo no app.

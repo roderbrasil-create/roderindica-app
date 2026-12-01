@@ -265,3 +265,21 @@ export async function fichaHighTipUmaVez(data: any[], db: any) {
     console.error('Ficha da Caçamba High Tip falhou:', err);
   }
 }
+
+// Card principal da Caçamba High Tip: a foto da caçamba que já estava continua e entra a foto da máquina com a caçamba
+// (da ficha nova, 01/12/2026). O card troca de uma para a outra sozinho.
+export async function fotoMaquinaHighTipUmaVez(data: any[], db: any) {
+  try {
+    const marca = doc(db, 'settings', 'migracao_high_tip_foto_maquina_2026_12_01');
+    if ((await getDoc(marca)).exists()) return;
+    const prod = data.find(p => p.name === 'Caçamba High Tip');
+    if (!prod) return;
+    const nova = '/catalogo/high-tip/high-tip-maquina.jpg';
+    const atuais: string[] = Array.isArray(prod.images) && prod.images.length ? prod.images : (prod.image_url ? [prod.image_url] : []);
+    const images = atuais.includes(nova) ? atuais : [...atuais, nova];
+    await updateDoc(doc(db, 'products', prod.id), { images });
+    await setDoc(marca, { feito_em: new Date().toISOString(), produto: prod.id, fotos: images.length });
+  } catch (err) {
+    console.error('Foto da máquina na High Tip falhou:', err);
+  }
+}
