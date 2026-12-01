@@ -1217,7 +1217,7 @@ export default function PublicStock() {
                     activeTab === 'fabrica' ? "bg-orange-600 border-orange-500 shadow-orange-600/20 text-white" : "bg-zinc-900 border-zinc-800 hover:border-zinc-700 text-zinc-300"
                   )} onClick={() => setActiveTab('fabrica')}>
                     <div className="text-center">
-                      <p className="font-black uppercase tracking-wider text-[11px] md:text-[12px]">ESTOQUE FÁBRICA</p>
+                      <p className="font-black uppercase tracking-wider text-[11px] md:text-[12px] leading-tight text-center">ESTOQUE<br />FÁBRICA</p>
                       <div className="flex flex-col items-center gap-0.5 mt-1">
                         <div className={cn(
                           "flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[8px] md:text-[9px] font-extrabold whitespace-nowrap",
@@ -1235,7 +1235,7 @@ export default function PublicStock() {
                     activeTab === 'sinop' ? "bg-orange-600 border-orange-500 shadow-orange-600/20 text-white" : "bg-zinc-900 border-zinc-800 hover:border-zinc-700 text-zinc-300"
                   )} onClick={() => setActiveTab('sinop')}>
                     <div className="text-center">
-                      <p className="font-black uppercase tracking-wider text-[11px] md:text-[12px]">ESTOQUE SINOP</p>
+                      <p className="font-black uppercase tracking-wider text-[11px] md:text-[12px] leading-tight text-center">ESTOQUE<br />SINOP</p>
                       <div className="flex flex-col items-center gap-0.5 mt-1">
                         <div className={cn(
                           "flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[8px] md:text-[9px] font-extrabold whitespace-nowrap",

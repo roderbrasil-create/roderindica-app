@@ -1648,7 +1648,7 @@ export default function Stock() {
                     )}
                     title="Estoque unificado da fábrica (Matriz, FAE e Acessórios)"
                   >
-                    <span className="font-black text-[10px] md:text-[11px]">ESTOQUE FÁBRICA</span>
+                    <span className="font-black text-[10px] md:text-[11px] leading-[1.1] text-center">ESTOQUE<br />FÁBRICA</span>
                     <div className="flex items-center gap-1">
                       <div className={cn(
                         "px-1 py-0.5 rounded-full text-[7.5px] md:text-[8.5px] font-bold whitespace-nowrap",
@@ -1677,7 +1677,7 @@ export default function Stock() {
                     )}
                     title="Estoque da filial Sinop / MT"
                   >
-                    <span className="font-black text-[10px] md:text-[11px]">ESTOQUE SINOP</span>
+                    <span className="font-black text-[10px] md:text-[11px] leading-[1.1] text-center">ESTOQUE<br />SINOP</span>
                     <div className="flex items-center gap-1">
                       <div className={cn(
                         "px-1 py-0.5 rounded-full text-[7.5px] md:text-[8.5px] font-bold whitespace-nowrap",
