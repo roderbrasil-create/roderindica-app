@@ -12,6 +12,9 @@ const Toaster = ({ ...props }: ToasterProps) => {
     <Sonner
       theme={theme as ToasterProps["theme"]}
       className="toaster group"
+      // No iPhone instalado (tela cheia), o topo fica embaixo da hora e da bateria: desce o aviso pela área segura.
+      offset={{ top: 'calc(env(safe-area-inset-top, 0px) + 12px)', right: 16, left: 16, bottom: 16 }}
+      mobileOffset={{ top: 'calc(env(safe-area-inset-top, 0px) + 12px)', right: 12, left: 12, bottom: 16 }}
       icons={{
         success: (
           <CircleCheckIcon className="size-4" />

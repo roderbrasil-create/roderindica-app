@@ -185,7 +185,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
         `}} />
 
         {/* Mobile Fixed Header Container with Top Safe Area Inset */}
-        <div className="md:hidden fixed top-0 left-0 right-0 z-50 bg-background/95 backdrop-blur-md border-b border-border shadow-sm flex flex-col mobile-safe-header">
+        <div className="md:hidden fixed top-0 left-0 right-0 z-50 bg-background border-b border-border shadow-sm flex flex-col mobile-safe-header">
           {/* Mobile Alert / Simulation Banners - Padded safely below device status bar */}
           {isQuotaExceeded && (
             <div className="bg-amber-600 text-white px-3 py-1.5 flex items-center justify-between text-[10px] font-bold border-b border-amber-700">
