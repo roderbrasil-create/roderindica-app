@@ -11,7 +11,7 @@
 import { podeReceberDoCrm, type ConfigCrm } from '../src/lib/crmIntegracao';
 import { EVENTOS_CRM, idSeguroEvento, mesclarDadosCrm, textoDaMensagem, vendedoraDaMensagem, parceiroEhPessoa, planejarEvento, type EventoCrm, type Plano } from '../src/lib/crmEventos';
 import { normalizarItensCrm } from '../src/lib/crmFaturamento';
-import { montarEmailParceiroCrm } from '../src/lib/emailParceiroCrm';
+import { montarEmailParceiroCrm, montarEmailPedidoVision } from '../src/lib/emailParceiroCrm';
 import { verificarAssinaturaCrm } from './crmAssinatura';
 
 export type DepsEventosCrm = {
@@ -29,7 +29,7 @@ export type RespostaCrm = { status: number; body: any };
 const ID_SIMPLES = /^[A-Za-z0-9_-]{1,128}$/;
 const docIdEvento = idSeguroEvento;
 // eventos que mexem em status ou dinheiro: parceiro_id é obrigatório e tem de ser o da indicação
-const EVENTOS_COM_VINCULO = ['pedido.faturado', 'pedido.lancado', 'negocio.ganho', 'negocio.perdido', 'indicacao.aceita', 'indicacao.recusada'];
+const EVENTOS_COM_VINCULO = ['pedido.faturado', 'pedido.lancado', 'negocio.ganho', 'negocio.perdido', 'indicacao.aceita', 'indicacao.recusada', 'pedido.cancelado'];
 const norm = (v: any) => String(v ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9@._]+/g, ' ').trim();
 
 const PAPEIS_GESTAO_VENDA = ['admin', 'manager'];
@@ -95,6 +95,31 @@ async function enviarNotificacoes(deps: DepsEventosCrm, ind: any, plano: Plano, 
         : await usuariosPorPapel(db, plano.conferencia ? PAPEIS_CONFERENCIA : PAPEIS_GESTAO_VENDA);
       for (const uid of Array.from(new Set(destinos.filter(Boolean)))) {
         await db.collection('notifications').add({ user_uid: uid, title: n.titulo, message: n.mensagem, type: n.tipo, read: false, link, created_at: agora.toISOString(), origem: 'crm' });
+      }
+      if (n.emailEquipe && deps.enviarEmail) {
+        try {
+          // vendedora responsável, mais admin e gerência (Gislene, Jeferson e Luana) e a lista de gerentes das configurações
+          const destinos = new Set<string>();
+          for (const papel of PAPEIS_GESTAO_VENDA) {
+            const us = await db.collection('users').where('role', '==', papel).get();
+            for (const u of us.docs) { const e = String(u.data()?.email || '').trim().toLowerCase(); if (e && (u.data()?.status ?? 'active') === 'active') destinos.add(e); }
+          }
+          const cfgN = (await db.collection('settings').doc('notifications').get()).data() || {};
+          for (const e of String(cfgN.manager_emails || '').split(',')) if (e.trim()) destinos.add(e.trim().toLowerCase());
+          let vendedoraNome = String(ind.internal_seller_name || '');
+          let emailVendedora = String(ind.internal_seller_email || '').trim();
+          if (!emailVendedora && ind.internal_seller_uid) {
+            const v = (await db.collection('users').doc(String(ind.internal_seller_uid)).get()).data() || {};
+            emailVendedora = String(v.email || '').trim(); vendedoraNome = vendedoraNome || String(v.name || '');
+          }
+          if (emailVendedora) destinos.add(emailVendedora.toLowerCase());
+          const m = montarEmailPedidoVision({ cliente: ind.client_name || ind.company_name || 'cliente', pedido: n.emailEquipe.pedido, vendedora: vendedoraNome });
+          for (const para of destinos) {
+            try { await deps.enviarEmail(para, m.assunto, m.html); } catch (e: any) { (deps.log || console.error)('[CRM-EVENTOS] E-mail do pedido não saiu:', e?.message); }
+          }
+        } catch (e: any) {
+          (deps.log || console.error)('[CRM-EVENTOS] E-mail do pedido não saiu:', e?.message);
+        }
       }
       if (n.para === 'parceiro' && n.email && deps.enviarEmail && ind.external_seller_uid) {
         try {
@@ -255,4 +280,73 @@ export function registrarRotaEventosCrm(app: any, express: any, deps: DepsEvento
     res.setHeader('Cache-Control', 'no-store');
     res.status(r.status).json(r.body);
   });
+}
+
+// ---------- Cancelamento de pedido vencido (24 horas sem pedido novo) ----------
+// Roda a cada 15 minutos (server.ts). Faz o mesmo que o botão de estorno da Central de Negociações:
+// marca estornado_em, apaga a comissão (a menos que já esteja paga), devolve a baixa de estoque e volta o status.
+export async function rodarCancelamentosPendentes(deps: DepsEventosCrm & { incremento: (n: number) => any }): Promise<{ estornados: number; conferir: number }> {
+  const { db } = deps;
+  const agora = deps.agora ? deps.agora() : new Date();
+  const log = deps.log || console.log;
+  const snap = await db.collection('indications').where('crm_cancelamento_pendente.efetivar_em', '<=', agora.toISOString()).limit(50).get();
+  let estornados = 0, conferir = 0;
+  for (const d of snap.docs) {
+    const ind = { id: d.id, ...d.data() } as any;
+    const pend = ind.crm_cancelamento_pendente;
+    if (!pend) continue;
+    const ref = db.collection('indications').doc(d.id);
+    const nomeCli = ind.client_name || 'cliente';
+    const historico = (texto: string) => ({ id: `crm-cancel-${String(pend.evento_id || d.id).replace(/[^A-Za-z0-9_-]/g, '').slice(0, 60)}`, type: 'status_change', author_name: 'CRM Roder', created_at: agora.toISOString(), content: texto, attachments: [] });
+    const avisarGestao = async (titulo: string, mensagem: string) => {
+      for (const uid of await usuariosPorPapel(db, PAPEIS_CONFERENCIA)) await db.collection('notifications').add({ user_uid: uid, title: titulo, message: mensagem, type: 'warning', read: false, link: '/indicacoes', created_at: agora.toISOString(), origem: 'crm' });
+    };
+    try {
+      if (ind.status !== 'sold') {
+        // só lançada: apenas encerra o pendente
+        await ref.update({ crm_cancelamento_pendente: null, updated_at: agora.toISOString(), negotiation_history: deps.arrayUnion(historico(`Pedido ${pend.pedido || ''} cancelado no ERP e sem pedido novo em 24 horas. Carregue o pedido certo quando ele sair.`)) });
+        await avisarGestao('Pedido cancelado sem substituto', `${nomeCli}: o pedido ${pend.pedido || ''} foi cancelado no ERP e não veio pedido novo em 24 horas.`);
+        estornados++;
+        continue;
+      }
+      const comissoes = await db.collection('commissions').where('indication_id', '==', d.id).get();
+      const direta = await db.collection('commissions').doc(d.id).get();
+      const docsComissao = [...comissoes.docs, ...(direta.exists ? [direta] : [])];
+      if (docsComissao.some((c: any) => c.data()?.status === 'paid')) {
+        // comissão já paga: não mexe sozinho
+        await ref.update({ crm_cancelamento_pendente: null, updated_at: agora.toISOString(), negotiation_history: deps.arrayUnion(historico(`Pedido ${pend.pedido || ''} cancelado no ERP, mas a comissão já foi paga: conferência manual.`)) });
+        await avisarGestao('Cancelamento com comissão paga', `${nomeCli}: o pedido ${pend.pedido || ''} foi cancelado no ERP, mas a comissão já está paga. Confira à mão.`);
+        conferir++;
+        continue;
+      }
+      // primeiro só a marca de estorno (a correção automática de comissão nunca recria comissão com estornado_em)
+      await ref.update({ estornado_em: agora.toISOString(), updated_at: agora.toISOString() });
+      for (const c of docsComissao) await c.ref.delete();
+      const baixas = await db.collection('stock_sales').where('indication_id', '==', d.id).get();
+      for (const b of baixas.docs) {
+        // lê, devolve ao estoque e apaga a baixa na mesma transação: repetir não devolve duas vezes
+        await db.runTransaction(async (tx: any) => {
+          const atual = await tx.get(b.ref);
+          if (!atual.exists) return;
+          const dados = atual.data() || {};
+          const qtd = Number(dados.quantity_sold) || 0;
+          const itemRef = dados.stock_item_id && qtd > 0 ? db.collection('stock_items').doc(dados.stock_item_id) : null;
+          const item = itemRef ? await tx.get(itemRef) : null;
+          if (itemRef && item?.exists) tx.update(itemRef, { quantity: deps.incremento(qtd), updated_at: agora.toISOString() });
+          tx.delete(b.ref);
+        });
+      }
+      // só agora a venda sai de faturada
+      await ref.update({
+        status: 'negotiating', sale_value: 0, commission_value: 0, commissionable_value: 0, standard_seller_commission_value: 0, invoice_url: '',
+        crm_cancelamento_pendente: null, updated_at: agora.toISOString(),
+        negotiation_history: deps.arrayUnion(historico(`ESTORNO DE FATURAMENTO: o pedido ${pend.pedido || ''} foi cancelado no ERP e não veio pedido novo em 24 horas. O status voltou para Negociação e a comissão e a baixa de estoque foram revertidas.`)),
+      });
+      await avisarGestao('Faturamento estornado pelo ERP', `${nomeCli}: pedido ${pend.pedido || ''} cancelado no ERP sem pedido novo em 24 horas. Faturamento estornado automaticamente.`);
+      estornados++;
+    } catch (e: any) {
+      log('[CRM-ESTORNO] Falha no estorno de', d.id, e?.message);
+    }
+  }
+  return { estornados, conferir };
 }

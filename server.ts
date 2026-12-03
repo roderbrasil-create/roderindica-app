@@ -56,7 +56,7 @@ import { registrarDiagnosticoComissao, moverComissoesDoProvisorio, loteEmPartes 
 import { conciliarComTrava, registrarCorrecoesAutomaticas } from "./server/conciliacaoComissao";
 import { garantirEmailsLigados } from "./server/emailsSempreLigados";
 import { lerConfigCrm, triagemEhDoCrm } from "./src/lib/crmIntegracao";
-import { registrarRotaEventosCrm } from "./server/crmEventos";
+import { registrarRotaEventosCrm, rodarCancelamentosPendentes } from "./server/crmEventos";
 import { registrarRotaEstoqueVision } from "./server/estoqueVision";
 import { registrarRotasVision } from "./server/apiVision";
 import { enviarAvisoEstoquePendente } from "./server/avisoEstoque";
@@ -5665,6 +5665,15 @@ Por favor, gere e ordene tudo de forma que faça total sentido real de mercado p
   }
 
   // Periodic check every 15 minutes to automatically assign pending leads after triage SLA timeout (4 horas úteis BRT)
+  // Pedido cancelado no ERP sem pedido novo em 24 horas: estorna sozinho (liga só com o CRM ativo)
+  cron.schedule('*/15 * * * *', async () => {
+    if (!configCrm().ativo) return;
+    try {
+      const r = await rodarCancelamentosPendentes({ db, arrayUnion: (...v: any[]) => admin.firestore.FieldValue.arrayUnion(...v), config: configCrm, incremento: (n: number) => admin.firestore.FieldValue.increment(n) });
+      if (r.estornados || r.conferir) console.log(`[CRM-ESTORNO] estornados ${r.estornados}, para conferir ${r.conferir}.`);
+    } catch (e: any) { console.error('[CRM-ESTORNO] Erro:', e?.message); }
+  }, { timezone: 'America/Sao_Paulo' });
+
   cron.schedule('*/15 * * * *', async () => {
     console.log("[Schedule] Running automatic assignment check for pending leads (SLA 4h úteis BRT)...");
     try {

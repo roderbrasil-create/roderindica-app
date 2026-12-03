@@ -15,8 +15,12 @@ import { classificarItensCrm, decidirFaturamento, diaDoCrm, numeroDoCrm, valorOp
 
 export const EVENTOS_CRM = [
   'indicacao.recebida', 'indicacao.aceita', 'indicacao.recusada', 'indicacao.vinculada', 'negocio.etapa',
-  'proposta.enviada', 'pedido.lancado', 'pedido.faturado', 'negocio.ganho', 'negocio.perdido',
+  'proposta.enviada', 'pedido.lancado', 'pedido.faturado', 'negocio.ganho', 'negocio.perdido', 'pedido.cancelado',
 ] as const;
+
+// Cancelamento no ERP: a vendedora às vezes cancela e gera outro pedido horas depois. O estorno só acontece
+// se, passadas 24 horas, não chegou pedido novo (ver server/crmEventos.ts, rodarCancelamentosPendentes).
+export const ESPERA_CANCELAMENTO_MS = 24 * 60 * 60 * 1000;
 export type NomeEventoCrm = typeof EVENTOS_CRM[number];
 
 export type EventoCrm = { id: string; evento: string; em?: string; id_externo: string; parceiro_id?: string | null; status?: string; mensagem?: string; dados?: any };
@@ -46,7 +50,7 @@ export const AUTOR_CRM = 'CRM Roder';
 export const SESSENTA_DIAS_MS = 60 * 24 * 60 * 60 * 1000;
 
 export type EntradaHistoricoCrm = { id: string; type: string; content: string; author_name: string; created_at: string; attachments: [] };
-export type NotificacaoCrm = { para: 'parceiro' | 'vendedora' | 'gestao'; titulo: string; mensagem: string; tipo: 'info' | 'success' | 'warning'; email?: { tipo: 'orcamento' | 'venda' | 'perda'; motivo?: string } };
+export type NotificacaoCrm = { para: 'parceiro' | 'vendedora' | 'gestao'; titulo: string; mensagem: string; tipo: 'info' | 'success' | 'warning'; emailEquipe?: { pedido: string }; email?: { tipo: 'orcamento' | 'venda' | 'perda'; motivo?: string } };
 
 export type Plano = {
   resultado: 'aplicado' | 'ignorado';
@@ -159,10 +163,11 @@ function nomeDaVendedora(ev: EventoCrm, ctx: ContextoEvento): string {
 }
 
 // ---------- O plano de cada evento ----------
-export function planejarEvento(ind: any, ev: EventoCrm, ctx: ContextoEvento): Plano {
+function planejarEventoBase(ind: any, ev: EventoCrm, ctx: ContextoEvento): Plano {
   const nome = String(ev.evento || '');
   if (!(EVENTOS_CRM as readonly string[]).includes(nome)) return ignorado('evento_desconhecido');
   if (jaAplicado(ind, ev)) return ignorado('ja_aplicado');
+  if (nome === 'pedido.cancelado') return planejarPedidoCancelado(ind, ev, ctx.agora);
 
   const agora = ctx.agora;
   const nowIso = agora.toISOString();
@@ -277,7 +282,11 @@ export function planejarEvento(ind: any, ev: EventoCrm, ctx: ContextoEvento): Pl
       const entrega = diaDoCrm(d.previsao_entrega);
       if (entrega) campos.delivery_date = entrega;
       if (itens.length) { campos.commissioned_products = produtosGravaveis(itens); campos.sale_value = totalDosItens(itens); }
-      return { resultado: 'aplicado', campos, historico: [entrada(ev, agora, numero ? `Pedido de venda lançado (nº ${numero})` : 'Pedido de venda lançado')], notificacoes: [] };
+      return {
+        resultado: 'aplicado', campos, historico: [entrada(ev, agora, numero ? `Pedido de venda lançado (nº ${numero})` : 'Pedido de venda lançado')],
+        // avisa a equipe: o pedido já veio do Roder Vision e ninguém precisa carregar à mão
+        notificacoes: [{ para: 'gestao', titulo: 'Pedido veio do Roder Vision', mensagem: `O pedido ${numero || 's/n'} de ${cliente(ind)} já veio do Roder Vision. Não precisa carregar manualmente.`, tipo: 'info', emailEquipe: { pedido: numero } }],
+      };
     }
 
     case 'pedido.faturado':
@@ -445,4 +454,47 @@ function planejarFaturadoBase(ind: any, ev: EventoCrm, ctx: ContextoEvento, base
     };
   }
   return plano;
+}
+
+// ---------- Pedido cancelado no ERP ----------
+// Não estorna na hora: grava o cancelamento como pendente e espera 24 horas por um pedido novo.
+function planejarPedidoCancelado(ind: any, ev: EventoCrm, agora: Date): Plano {
+  const d = dados(ev);
+  if (ind.estornado_em) return ignorado('ja_estornado');
+  if (ind.crm_cancelamento_pendente) return ignorado('cancelamento_ja_pendente');
+  if (nivelDoStatus(ind.status) === 9) return ignorado('indicacao_encerrada');
+  if (ind.status !== 'sold' && !curto(ind.sale_order_number, 40)) return ignorado('sem_pedido');
+  const pedido = curto(d.pedido_numero ?? d.numero ?? d.numero_pedido, 40) || curto(ind.sale_order_number, 40);
+  const quando = dataDoEvento(ev, agora);
+  const efetivarEm = new Date(agora.getTime() + ESPERA_CANCELAMENTO_MS).toISOString();
+  const tipo = /devol/i.test(String(d.tipo ?? '')) ? 'devolucao' : 'cancelamento';
+  return {
+    resultado: 'aplicado',
+    campos: {
+      updated_at: agora.toISOString(), crm_ultimo_evento_id: ev.id, crm_ultimo_evento: 'pedido.cancelado', crm_ultimo_evento_em: quando,
+      crm_cancelamento_pendente: { evento_id: ev.id, pedido, nota_fiscal: curto(d.nota_fiscal, 40), tipo, motivo: curto(d.motivo, 200), recebido_em: agora.toISOString(), efetivar_em: efetivarEm },
+    },
+    historico: [entrada(ev, agora, `Pedido ${pedido || 's/n'} cancelado no ERP. Aguardando 24 horas por um novo pedido antes de estornar.`)],
+    notificacoes: [{ para: 'gestao', titulo: 'Pedido cancelado no ERP', mensagem: `O pedido ${pedido || 's/n'} de ${cliente(ind)} foi cancelado no ERP. Se não vier pedido novo em 24 horas, o Indica estorna sozinho.`, tipo: 'warning' }],
+  };
+}
+
+const EVENTOS_DE_PEDIDO_NOVO = ['pedido.lancado', 'pedido.faturado'];
+
+export function planejarEvento(ind: any, ev: EventoCrm, ctx: ContextoEvento): Plano {
+  const plano = planejarEventoBase(ind, ev, ctx);
+  const pendente = ind?.crm_cancelamento_pendente;
+  if (!pendente || !EVENTOS_DE_PEDIDO_NOVO.includes(String(ev.evento || ''))) return plano;
+  if (String(ev.id) === String(pendente.evento_id)) return plano;
+  const aviso = entrada(ev, ctx.agora, 'Chegou um novo pedido do ERP: o cancelamento anterior foi descartado, sem estorno.', 'system', '-cancelamento');
+  const gestao: NotificacaoCrm = { para: 'gestao', titulo: 'Pedido novo depois de cancelamento', mensagem: `${cliente(ind)}: chegou pedido novo depois do cancelamento do pedido ${pendente.pedido || 's/n'}. Confira se o pedido e a comissão estão certos.`, tipo: 'info' };
+  if (plano.resultado === 'aplicado') {
+    return { ...plano, campos: { ...plano.campos, crm_cancelamento_pendente: null }, historico: [...plano.historico, aviso], notificacoes: [...plano.notificacoes, gestao] };
+  }
+  // indicação já faturada ignora pedido novo, mas o cancelamento pendente tem de cair do mesmo jeito
+  return {
+    resultado: 'aplicado',
+    campos: { updated_at: ctx.agora.toISOString(), crm_ultimo_evento_id: ev.id, crm_ultimo_evento: String(ev.evento), crm_cancelamento_pendente: null },
+    historico: [aviso], notificacoes: [gestao],
+  };
 }

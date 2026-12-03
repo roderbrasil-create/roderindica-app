@@ -34,3 +34,15 @@ export function montarEmailParceiroCrm(tipo: TipoEmailParceiro, p: { parceiro: s
       <hr style="border:none;border-top:1px solid #eee;margin:25px 0 20px 0;"><p style="font-size:12px;color:#999;text-align:center;margin:0;">Roder Máquinas e Equipamentos Ltda.<br>Informativo automático de parceria.</p></div></div>`;
   return { assunto, html };
 }
+
+// E-mail interno (vendedora, gerência e diretoria): o pedido já veio do Roder Vision.
+export function montarEmailPedidoVision(p: { cliente: string; pedido?: string; vendedora?: string }): { assunto: string; html: string } {
+  const pedido = p.pedido ? ` ${esc(p.pedido)}` : '';
+  const assunto = `Pedido${p.pedido ? ` ${p.pedido}` : ''} de ${p.cliente} já veio do Roder Vision`;
+  const html = `<div style="font-family:sans-serif;color:#333;max-width:600px;margin:0 auto;border:1px solid #eee;border-radius:8px;overflow:hidden;">
+    <div style="background-color:#3b82f6;color:white;padding:20px;text-align:center;"><h2 style="margin:0;text-transform:uppercase;">Pedido veio do Roder Vision</h2></div>
+    <div style="padding:24px;line-height:1.6;"><p>O pedido${pedido} do cliente <strong>${esc(p.cliente)}</strong> já veio do Roder Vision e está ligado à indicação no Roder Indica${p.vendedora ? ` (vendedora: ${esc(p.vendedora)})` : ''}.</p>
+      <p><strong>Ninguém precisa carregar o pedido manualmente.</strong> A comissão segue calculada pelo Indica, e o pagamento só depois da nota fiscal.</p>
+      <p style="font-size:12px;color:#999;margin:20px 0 0 0;">Informativo automático do Roder Indica.</p></div></div>`;
+  return { assunto, html };
+}
