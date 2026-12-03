@@ -276,7 +276,7 @@ export async function notifyStatusChange(indication: any, partnerEmail: string, 
     customMessage = `
       <div style="background-color: #f0fdf4; border-left: 4px solid #22c55e; padding: 15px; margin: 20px 0; border-radius: 0 6px 6px 0;">
         <p style="margin: 0; font-weight: bold; color: #15803d; font-size: 15px;">Faturamento Confirmado!</p>
-        <p style="margin: 5px 0 0 0; color: #166534; font-size: 13px;">O negócio foi fechado com sucesso pela fábrica! A comissão correspondente à sua indicação já foi provisionada no sistema. Agradecemos imensamente pela excelente indicação!</p>
+        <p style="margin: 5px 0 0 0; color: #166534; font-size: 13px;">O cliente concluiu a compra a partir da sua indicação. O valor da comissão será calculado após o fechamento do mês, junto com as demais indicações do mês. Agradecemos imensamente pela excelente indicação!</p>
       </div>
     `;
   } else if (status === 'lost' || status === 'cancelled') {

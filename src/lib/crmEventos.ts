@@ -46,7 +46,7 @@ export const AUTOR_CRM = 'CRM Roder';
 export const SESSENTA_DIAS_MS = 60 * 24 * 60 * 60 * 1000;
 
 export type EntradaHistoricoCrm = { id: string; type: string; content: string; author_name: string; created_at: string; attachments: [] };
-export type NotificacaoCrm = { para: 'parceiro' | 'vendedora' | 'gestao'; titulo: string; mensagem: string; tipo: 'info' | 'success' | 'warning' };
+export type NotificacaoCrm = { para: 'parceiro' | 'vendedora' | 'gestao'; titulo: string; mensagem: string; tipo: 'info' | 'success' | 'warning'; email?: { tipo: 'orcamento' | 'venda' | 'perda'; motivo?: string } };
 
 export type Plano = {
   resultado: 'aplicado' | 'ignorado';
@@ -170,8 +170,8 @@ export function planejarEvento(ind: any, ev: EventoCrm, ctx: ContextoEvento): Pl
   const d = dados(ev);
   const base = { updated_at: nowIso, crm_ultimo_evento_id: ev.id, crm_ultimo_evento: nome, crm_ultimo_evento_em: dataDoEvento(ev, agora) };
   const ehPessoa = parceiroEhPessoa(ind);
-  const paraParceiro = (titulo: string, mensagem: string, tipo: NotificacaoCrm['tipo'] = 'info'): NotificacaoCrm[] =>
-    (ehPessoa ? [{ para: 'parceiro', titulo, mensagem, tipo }] : []);
+  const paraParceiro = (titulo: string, mensagem: string, tipo: NotificacaoCrm['tipo'] = 'info', email?: NotificacaoCrm['email']): NotificacaoCrm[] =>
+    (ehPessoa ? [{ para: 'parceiro', titulo, mensagem, tipo, ...(email ? { email } : {}) }] : []);
 
   switch (nome as NomeEventoCrm) {
     case 'indicacao.recebida':
@@ -261,7 +261,7 @@ export function planejarEvento(ind: any, ev: EventoCrm, ctx: ContextoEvento): Pl
       return {
         resultado: 'aplicado', campos,
         historico: [entrada(ev, agora, numero ? `Orçamento enviado (nº ${numero})` : 'Orçamento enviado')],
-        notificacoes: primeira ? paraParceiro('Orçamento em Andamento', `Um orçamento foi enviado para o cliente ${cliente(ind)}.`, 'info') : [],
+        notificacoes: primeira ? paraParceiro('Orçamento em Andamento', `Um orçamento foi enviado para o cliente ${cliente(ind)}.`, 'info', { tipo: 'orcamento' }) : [],
       };
     }
 
@@ -302,7 +302,7 @@ export function planejarEvento(ind: any, ev: EventoCrm, ctx: ContextoEvento): Pl
         resultado: 'aplicado',
         campos: { ...base, status: 'cancelled', cancellation_reason: motivo, cancellation_details: 'Negócio encerrado no CRM da Roder.', crm_perdido_em: dataDoEvento(ev, agora) },
         historico: [entrada(ev, agora, `Negociação encerrada: ${motivo}`, 'status_change')],
-        notificacoes: paraParceiro('Indicação Cancelada', `A negociação com ${cliente(ind)} foi encerrada. Motivo: ${motivo}`, 'warning'),
+        notificacoes: paraParceiro('Indicação Cancelada', `A negociação com ${cliente(ind)} foi encerrada. Motivo: ${motivo}`, 'warning', { tipo: 'perda', motivo }),
       };
     }
   }
@@ -421,7 +421,7 @@ function planejarFaturadoBase(ind: any, ev: EventoCrm, ctx: ContextoEvento, base
       ? `VENDA FINALIZADA! Data do Pedido: ${brData(diaPedido)}. Venda concluída, comissão liberada.`
       : `VENDA FINALIZADA! Data do Pedido: ${brData(diaPedido)}.`, 'status_change')],
     notificacoes: [
-      ...(comissao && parceiroEhPessoa(ind) ? [{ para: 'parceiro' as const, titulo: 'Venda concluída', mensagem: `Venda concluída, comissão liberada. Cliente: ${nomePessoa}.`, tipo: 'success' as const }] : []),
+      ...(comissao && parceiroEhPessoa(ind) ? [{ para: 'parceiro' as const, titulo: 'Venda concluída', mensagem: `Venda concluída, comissão liberada. Cliente: ${nomePessoa}.`, tipo: 'success' as const, email: { tipo: 'venda' as const } }] : []),
       { para: 'gestao', titulo: 'Venda Realizada', mensagem: `O CRM faturou a venda de ${nomePessoa}${numero ? ` (pedido ${numero})` : ''}.`, tipo: 'success' },
     ],
   };

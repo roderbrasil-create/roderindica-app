@@ -11,6 +11,7 @@
 import { podeReceberDoCrm, type ConfigCrm } from '../src/lib/crmIntegracao';
 import { EVENTOS_CRM, idSeguroEvento, mesclarDadosCrm, textoDaMensagem, vendedoraDaMensagem, parceiroEhPessoa, planejarEvento, type EventoCrm, type Plano } from '../src/lib/crmEventos';
 import { normalizarItensCrm } from '../src/lib/crmFaturamento';
+import { montarEmailParceiroCrm } from '../src/lib/emailParceiroCrm';
 import { verificarAssinaturaCrm } from './crmAssinatura';
 
 export type DepsEventosCrm = {
@@ -19,6 +20,8 @@ export type DepsEventosCrm = {
   config: () => ConfigCrm;
   agora?: () => Date;
   log?: (...a: any[]) => void;
+  // e-mail ao parceiro (opcional): falha aqui nunca desfaz o evento já gravado
+  enviarEmail?: (to: string, subject: string, html: string) => Promise<void>;
 };
 
 export type RespostaCrm = { status: number; body: any };
@@ -92,6 +95,21 @@ async function enviarNotificacoes(deps: DepsEventosCrm, ind: any, plano: Plano, 
         : await usuariosPorPapel(db, plano.conferencia ? PAPEIS_CONFERENCIA : PAPEIS_GESTAO_VENDA);
       for (const uid of Array.from(new Set(destinos.filter(Boolean)))) {
         await db.collection('notifications').add({ user_uid: uid, title: n.titulo, message: n.mensagem, type: n.tipo, read: false, link, created_at: agora.toISOString(), origem: 'crm' });
+      }
+      if (n.para === 'parceiro' && n.email && deps.enviarEmail && ind.external_seller_uid) {
+        try {
+          const u = (await db.collection('users').doc(String(ind.external_seller_uid)).get()).data() || {};
+          const destino = String(u.email || '').trim();
+          const cfg = (await db.collection('settings').doc('notifications').get()).data() || {};
+          const ligado = cfg.status_change_partner !== false;
+          // parceiro de celular não tem caixa de e-mail de verdade (mesma regra de notifyStatusChange)
+          if (destino && !destino.includes('@mobile.') && ligado) {
+            const m = montarEmailParceiroCrm(n.email.tipo, { parceiro: u.name, cliente: ind.client_name || ind.company_name, produto: ind.product_name, motivo: n.email.motivo });
+            await deps.enviarEmail(destino, m.assunto, m.html);
+          }
+        } catch (e: any) {
+          (deps.log || console.error)('[CRM-EVENTOS] E-mail ao parceiro não saiu:', e?.message);
+        }
       }
     } catch (e: any) {
       // a indicação já foi gravada; aviso que não saiu não pode virar reenvio do evento

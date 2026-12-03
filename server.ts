@@ -414,7 +414,7 @@ async function startServer() {
   // Integração com o CRM do Roder Vision (docs/integracao-crm.md). A rota de eventos valida a assinatura
   // do corpo CRU, então precisa vir ANTES do express.json() global (que consome e reescreve o corpo).
   const configCrm = () => lerConfigCrm(process.env as any);
-  registrarRotaEventosCrm(app, express, { db, arrayUnion: (...v: any[]) => admin.firestore.FieldValue.arrayUnion(...v), config: configCrm });
+  registrarRotaEventosCrm(app, express, { db, arrayUnion: (...v: any[]) => admin.firestore.FieldValue.arrayUnion(...v), config: configCrm, enviarEmail: (to, subject, html) => sendAutomaticEmail(to, subject, html, { fromName: 'Roder Indica' }) });
   // Roder Vision -> Indica: estoque semanal e importações em trânsito (assinatura HMAC do CRM com CRM_SEGREDO; corpo cru, antes do express.json global).
   registrarRotaEstoqueVision(app, express, { db, segredo: () => String(process.env.CRM_SEGREDO || ''), soLeitura: () => String(process.env.ESTOQUE_SO_LEITURA || '0').trim() === '1' });
 
