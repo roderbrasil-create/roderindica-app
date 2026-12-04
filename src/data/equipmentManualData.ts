@@ -18,7 +18,7 @@ export const EQUIPMENT_SPEC_TABLES: EquipmentSpecTable[] = [
       ['R280', '0,28 m²', '1.465 mm', '140 mm', '250 kg', '180 bar', '6 a 10 Ton. / Gruas em Trator'],
       ['R360', '0,36 m²', '1.830 mm', '170 mm', '330 kg', '180 bar', '8 a 12 Ton. / Retroescavadeiras'],
       ['R400', '0,40 m²', '1.905 mm', '180 mm', '360 kg', '180 bar', '12 a 18 Ton. / Picadores até 600 cv'],
-      ['R400CA G5', '0,40 m²', '1.829 mm', '260 mm', '465 kg', '190 bar', '12 a 18 Ton. (cabeçote alto, rotator IR10; rotator de 12 a 17 t com flange de adaptação; unhas tipo garfo)'],
+      ['R400CA G5', '0,40 m²', '1.829 mm', '260 mm', '465 kg', '190 bar', '12 a 22 Ton. (cabeçote alto, rotator IR10; rotator de 12 a 17 t com flange de adaptação; unhas tipo garfo)'],
       ['R600', '0,60 m²', '2.130 mm', '190 mm', '710 kg', '190 bar', '14 a 22 Ton. / Picadores até 1000 cv'],
       ['R800', '0,80 m²', '2.675 mm', '230 mm', '890 kg', '190 bar', '18 a 25 Ton. (Escavadeiras Pesadas)'],
       ['R1000', '1,00 m²', '3.015 mm', '400 mm', '1.125 kg', '220 bar', '22 a 30 Ton. (Pátios e Carregadeiras)'],
