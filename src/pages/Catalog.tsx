@@ -2880,7 +2880,7 @@ export default function Catalog() {
             pdf_url: '/catalogo/garra-florestal/Ficha_Garra_Florestal_R400CA_G5.pdf',
             parts_manual_url: 'https://roderbrasil.com.br/wp-content/uploads/2025/10/Garra-Florestal-Roder.pdf',
             images: ['/catalogo/garra-florestal/r400ca-g5.png'],
-            technical_specs: { area_carga: '0,40', diametro_minimo: '260', abertura_maxima: '1829', peso: '465', pressao_trabalho: '180', maquina_base: '12-18 Ton.' } 
+            technical_specs: { area_carga: '0,40', diametro_minimo: '260', abertura_maxima: '1829', peso: '465', pressao_trabalho: '190', maquina_base: '12-18 Ton.' } 
           },
           { 
             id: 'r600', 
