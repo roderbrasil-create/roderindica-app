@@ -27,6 +27,8 @@ import { FichaSacador, compartilharFichaSacador } from '../catalog/FichaSacador'
 import { CabecotePodaFicha } from '../catalog/CabecotePodaFicha';
 import { FichaGmt035, compartilharFichaGmt } from '../catalog/FichaGmt035';
 import { ehLinkFichaGmt, chaveDoLinkFichaGmt } from '../../lib/fichaGmt';
+import { FichaFlange } from '../catalog/FichaFlange';
+import { ehLinkFichaFlange, chaveDoLinkFichaFlange } from '../../lib/fichaFlange';
 import { FichaDestocador, compartilharFichaDestocador } from '../catalog/FichaDestocador';
 import { FichaRcu, compartilharFichaRcu } from '../catalog/FichaRcu';
 import { FichaGt, compartilharFichaGt } from '../catalog/FichaGt';
@@ -725,6 +727,7 @@ export default function EngineerHelper({ isFullPage = false }: { isFullPage?: bo
 
   const [isCabecotePodaFichaOpen, setIsCabecotePodaFichaOpen] = useState(false);
   const [isCabecoteGmt035FichaOpen, setIsCabecoteGmt035FichaOpen] = useState(false);
+  const [isFichaFlangeOpen, setIsFichaFlangeOpen] = useState(false);
   const [isFichaDestocadorOpen, setIsFichaDestocadorOpen] = useState(false);
   const [fichaRcu, setFichaRcu] = useState<ChaveFichaRcu | null>(null);
   const [fichaGt, setFichaGt] = useState<ChaveFichaGt | null>(null);
@@ -806,6 +809,12 @@ export default function EngineerHelper({ isFullPage = false }: { isFullPage?: bo
   const componentesMd = React.useMemo(() => criarComponentesMarkdown((href) => abrirFichaDoLinkRef.current(href)), []);
   const openTechnicalSheet = (url: string, modelName?: string) => {
     if (!url) return;
+    // Flange para rotator tipo torre em garra de cabeçote alto (link "ficha-flange:rotator-torre")
+    if (ehLinkFichaFlange(url)) {
+      if (chaveDoLinkFichaFlange(url)) setIsFichaFlangeOpen(true);
+      else toast.error('Não reconheci essa ficha da flange.');
+      return;
+    }
     // Cabeçote GMT 035 para guindaste: abre a ficha de 4 páginas (link "ficha-gmt:035")
     if (ehLinkFichaGmt(url)) {
       if (chaveDoLinkFichaGmt(url)) setIsCabecoteGmt035FichaOpen(true);
@@ -6582,6 +6591,7 @@ Você poderia me detalhar os requisitos de acoplamento no trator e o funcionamen
           <CabecotePodaFicha onClose={() => setIsCabecotePodaFichaOpen(false)} enviar={fichaParaEnviar} />
         )}
 
+        {isFichaFlangeOpen && <FichaFlange onClose={() => setIsFichaFlangeOpen(false)} />}
         {isCabecoteGmt035FichaOpen && (
           <FichaGmt035 onClose={() => setIsCabecoteGmt035FichaOpen(false)} enviar={fichaParaEnviar} />
         )}
