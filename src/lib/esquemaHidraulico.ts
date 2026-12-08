@@ -38,3 +38,9 @@ export function esquemaDoLink(href: string): EsquemaHidraulico | null {
 export function esquemaDoKit(codigo: string | undefined | null): EsquemaHidraulico | null {
   return String(codigo || '').trim() === ESQUEMA_KIT_9050.kit ? ESQUEMA_KIT_9050 : null;
 }
+
+// Foto do kit na lista de Acessórios enquanto ninguém subir outra: o recorte do próprio esquema (Jeferson, 08/12/2026).
+export const FOTO_KIT_9050 = `${PASTA_ESQUEMAS}/foto-kit-9050.webp`;
+export function fotoPadraoDoKit(codigo: string | undefined | null): string | undefined {
+  return esquemaDoKit(codigo) ? FOTO_KIT_9050 : undefined;
+}

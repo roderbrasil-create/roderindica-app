@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
-import { ehLinkEsquema, esquemaDoKit, esquemaDoLink, ESQUEMA_KIT_9050 } from '../src/lib/esquemaHidraulico';
+import { fotoPadraoDoKit, FOTO_KIT_9050, ehLinkEsquema, esquemaDoKit, esquemaDoLink, ESQUEMA_KIT_9050 } from '../src/lib/esquemaHidraulico';
 
 test('link do esquema do kit 9050 é reconhecido e variações abrem o mesmo esquema', () => {
   assert.equal(ehLinkEsquema('esquema-kit:9050'), true);
@@ -28,4 +28,10 @@ test('consultor conhece o esquema e mostra o link', () => {
   const srv = readFileSync('server.ts', 'utf8');
   assert.ok(srv.includes('(esquema-kit:9050)'));
   assert.ok(srv.includes('Esquema hidráulico do kit 9000.9000.9050'));
+});
+
+test('foto padrão do kit 9050 existe e só ele tem', () => {
+  assert.equal(fotoPadraoDoKit('9000.9000.9050'), FOTO_KIT_9050);
+  assert.equal(fotoPadraoDoKit('9000.9000.9044'), undefined);
+  assert.ok(existsSync(`public${FOTO_KIT_9050}`));
 });

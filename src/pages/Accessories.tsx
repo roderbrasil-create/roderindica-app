@@ -52,7 +52,7 @@ import {
 } from 'firebase/firestore';
 import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 import { EsquemaHidraulicoViewer } from '../components/catalog/EsquemaHidraulicoViewer';
-import { esquemaDoKit, type EsquemaHidraulico } from '../lib/esquemaHidraulico';
+import { esquemaDoKit, fotoPadraoDoKit, type EsquemaHidraulico } from '../lib/esquemaHidraulico';
 import { compressImage } from '../lib/imageUtils';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
@@ -340,7 +340,10 @@ export default function Accessories() {
   }, [uniqueAccessories]);
 
   const filteredKits = useMemo(() => {
-    return kits.filter(kit => buscaCombina([kit.code, kit.description], kitSearch));
+    // kit sem foto cadastrada usa a foto padrão (hoje só o 9050, o recorte do esquema); a foto subida depois sempre vale mais
+    return kits
+      .filter(kit => buscaCombina([kit.code, kit.description], kitSearch))
+      .map(kit => (kit.photo_url || !fotoPadraoDoKit(kit.code)) ? kit : { ...kit, photo_url: fotoPadraoDoKit(kit.code) });
   }, [kits, kitSearch]);
 
   const handleCopy = (code: string, description?: string) => {
