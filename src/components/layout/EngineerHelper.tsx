@@ -28,6 +28,8 @@ import { CabecotePodaFicha } from '../catalog/CabecotePodaFicha';
 import { FichaGmt035, compartilharFichaGmt } from '../catalog/FichaGmt035';
 import { ehLinkFichaGmt, chaveDoLinkFichaGmt } from '../../lib/fichaGmt';
 import { FichaFlange } from '../catalog/FichaFlange';
+import { EsquemaHidraulicoViewer } from '../catalog/EsquemaHidraulicoViewer';
+import { ehLinkEsquema, esquemaDoLink, type EsquemaHidraulico } from '../../lib/esquemaHidraulico';
 import { ehLinkFichaFlange, chaveDoLinkFichaFlange } from '../../lib/fichaFlange';
 import { FichaDestocador, compartilharFichaDestocador } from '../catalog/FichaDestocador';
 import { FichaRcu, compartilharFichaRcu } from '../catalog/FichaRcu';
@@ -728,6 +730,7 @@ export default function EngineerHelper({ isFullPage = false }: { isFullPage?: bo
   const [isCabecotePodaFichaOpen, setIsCabecotePodaFichaOpen] = useState(false);
   const [isCabecoteGmt035FichaOpen, setIsCabecoteGmt035FichaOpen] = useState(false);
   const [isFichaFlangeOpen, setIsFichaFlangeOpen] = useState(false);
+  const [esquemaAberto, setEsquemaAberto] = useState<EsquemaHidraulico | null>(null);
   const [isFichaDestocadorOpen, setIsFichaDestocadorOpen] = useState(false);
   const [fichaRcu, setFichaRcu] = useState<ChaveFichaRcu | null>(null);
   const [fichaGt, setFichaGt] = useState<ChaveFichaGt | null>(null);
@@ -809,6 +812,13 @@ export default function EngineerHelper({ isFullPage = false }: { isFullPage?: bo
   const componentesMd = React.useMemo(() => criarComponentesMarkdown((href) => abrirFichaDoLinkRef.current(href)), []);
   const openTechnicalSheet = (url: string, modelName?: string) => {
     if (!url) return;
+    // Esquema hidráulico de kit (link "esquema-kit:9050")
+    if (ehLinkEsquema(url)) {
+      const esq = esquemaDoLink(url);
+      if (esq) setEsquemaAberto(esq);
+      else toast.error('Não reconheci esse esquema hidráulico.');
+      return;
+    }
     // Flange para rotator tipo torre em garra de cabeçote alto (link "ficha-flange:rotator-torre")
     if (ehLinkFichaFlange(url)) {
       if (chaveDoLinkFichaFlange(url)) setIsFichaFlangeOpen(true);
@@ -6592,6 +6602,7 @@ Você poderia me detalhar os requisitos de acoplamento no trator e o funcionamen
         )}
 
         {isFichaFlangeOpen && <FichaFlange onClose={() => setIsFichaFlangeOpen(false)} />}
+        {esquemaAberto && <EsquemaHidraulicoViewer esquema={esquemaAberto} onClose={() => setEsquemaAberto(null)} />}
         {isCabecoteGmt035FichaOpen && (
           <FichaGmt035 onClose={() => setIsCabecoteGmt035FichaOpen(false)} enviar={fichaParaEnviar} />
         )}

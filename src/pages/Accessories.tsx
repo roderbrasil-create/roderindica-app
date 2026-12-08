@@ -51,6 +51,8 @@ import {
   onSnapshot
 } from 'firebase/firestore';
 import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
+import { EsquemaHidraulicoViewer } from '../components/catalog/EsquemaHidraulicoViewer';
+import { esquemaDoKit, type EsquemaHidraulico } from '../lib/esquemaHidraulico';
 import { compressImage } from '../lib/imageUtils';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
@@ -178,6 +180,7 @@ export default function Accessories() {
   // Data State
   const [accessories, setAccessories] = useState<Accessory[]>([]);
   const [kits, setKits] = useState<InstallationKit[]>([]);
+  const [esquemaAberto, setEsquemaAberto] = useState<EsquemaHidraulico | null>(null);
   const [loading, setLoading] = useState(true);
 
   // Search State
@@ -1098,6 +1101,15 @@ export default function Accessories() {
                                 {selectedKit?.code === kit.code && <Check className="h-3 w-3 text-blue-500" />}
                               </div>
                               <p className="text-xs md:text-sm font-bold text-foreground leading-tight">{kit.description}</p>
+                              {esquemaDoKit(kit.code) && (
+                                <button
+                                  type="button"
+                                  onClick={(e) => { e.stopPropagation(); setEsquemaAberto(esquemaDoKit(kit.code)); }}
+                                  className="mt-1.5 inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-0 px-2.5 py-1 rounded-md border border-amber-500/40 bg-amber-400/10 text-amber-700 dark:text-amber-400 text-[11px] font-black hover:bg-amber-400/20"
+                                >
+                                  <FileDown className="h-3.5 w-3.5" /> Esquema hidráulico (PDF)
+                                </button>
+                              )}
                             </div>
                           </div>
                           <div className="flex items-center gap-2">
@@ -1207,6 +1219,11 @@ export default function Accessories() {
                                     <Button variant="outline" size="sm" className="flex-1 md:flex-none text-xs gap-2" onClick={() => handleCopy(kit.code, kit.description)}>
                                       <Copy className="h-3 w-3" /> Copiar Texto
                                     </Button>
+                                    {esquemaDoKit(kit.code) && (
+                                      <Button variant="outline" size="sm" className="flex-1 md:flex-none text-xs gap-2 border-amber-500/50 text-amber-700 dark:text-amber-400" onClick={() => setEsquemaAberto(esquemaDoKit(kit.code))}>
+                                        <FileDown className="h-3 w-3" /> Esquema hidráulico
+                                      </Button>
+                                    )}
                                     <Button variant="default" size="sm" className="flex-1 md:flex-none text-xs gap-2 bg-blue-600 hover:bg-blue-700 text-white" onClick={handleShareKitAsPdf}>
                                       <FileDown className="h-3 w-3" /> Compartilhar PDF (WhatsApp)
                                     </Button>
@@ -1796,6 +1813,7 @@ export default function Accessories() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+      {esquemaAberto && <EsquemaHidraulicoViewer esquema={esquemaAberto} onClose={() => setEsquemaAberto(null)} />}
     </Layout>
   );
 }
