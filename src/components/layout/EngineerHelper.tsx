@@ -23,25 +23,26 @@ import { FresaSshFicha } from '../catalog/FresaSshFicha';
 import { EngateRapidoFicha } from '../catalog/EngateRapidoFicha';
 import { GarraEstufagemFicha } from '../catalog/GarraEstufagemFicha';
 import { TrituradorLoaderFaeFicha } from '../catalog/TrituradorLoaderFaeFicha';
-import { FichaSacador, compartilharFichaSacador } from '../catalog/FichaSacador';
+import { FichaSacador, compartilharFichaSacador, baixarFichaSacador } from '../catalog/FichaSacador';
 import { CabecotePodaFicha } from '../catalog/CabecotePodaFicha';
-import { FichaGmt035, compartilharFichaGmt } from '../catalog/FichaGmt035';
+import { FichaGmt035, compartilharFichaGmt, baixarFichaGmt } from '../catalog/FichaGmt035';
 import { ehLinkFichaGmt, chaveDoLinkFichaGmt } from '../../lib/fichaGmt';
 import { FichaFlange } from '../catalog/FichaFlange';
 import { EsquemaHidraulicoViewer } from '../catalog/EsquemaHidraulicoViewer';
 import { ehLinkEsquema, esquemaDoLink, type EsquemaHidraulico } from '../../lib/esquemaHidraulico';
 import { ehLinkFichaFlange, chaveDoLinkFichaFlange } from '../../lib/fichaFlange';
-import { FichaDestocador, compartilharFichaDestocador } from '../catalog/FichaDestocador';
-import { FichaRcu, compartilharFichaRcu } from '../catalog/FichaRcu';
-import { FichaGt, compartilharFichaGt } from '../catalog/FichaGt';
+import { FichaDestocador, compartilharFichaDestocador, baixarFichaDestocador } from '../catalog/FichaDestocador';
+import { FichaRcu, compartilharFichaRcu, baixarFichaRcu } from '../catalog/FichaRcu';
+import { FichaGt, compartilharFichaGt, baixarFichaGt } from '../catalog/FichaGt';
 import { chaveFichaGt, chaveDoLinkFichaGt, ehLinkFichaGt, type ChaveFichaGt } from '../../lib/fichaGt';
 import { chaveFichaRcu, chaveDoLinkFichaRcu, ehLinkFichaRcu, type ChaveFichaRcu } from '../../lib/fichaRcu';
 import { ehLinkFichaDestocador, chaveDoLinkFichaDestocador, ehDestocadorDth } from '../../lib/fichaDestocador';
-import { FichaPadrao, enviarFichaPadrao, fotoDoModelo, tituloFicha } from '../catalog/FichaPadrao';
-import { usePodeEnviarFicha, enviarArquivoPdf, nomeArquivoFicha } from '../catalog/fichaPdf';
+import { FichaPadrao, enviarFichaPadrao, gerarFichaPadraoPdf, fotoDoModelo, tituloFicha } from '../catalog/FichaPadrao';
+import { usePodeEnviarFicha, enviarArquivoPdf, nomeArquivoFicha, baixarBlob } from '../catalog/fichaPdf';
 import { ehFichaPropria } from '../../lib/fichaPropria';
 import { decidirLinkFichaFae, chaveIndividualDoModelo, type ChaveFichaIndividual } from '../../lib/fichaEscavadeira';
-import { FichaTrituradorFae, enviarFichaFae } from '../catalog/FichaTrituradorFae';
+import { FichaTrituradorFae, enviarFichaFae, gerarFichaFaePdf } from '../catalog/FichaTrituradorFae';
+import { EscolhaModeloFicha } from '../catalog/EscolhaModeloFicha';
 import { CartaoFicha } from '../catalog/CartaoFicha';
 import { useVoltarFecha } from '../../lib/useVoltarFecha';
 import { useRolagemConversa } from '../../lib/useRolagemConversa';
@@ -740,6 +741,9 @@ export default function EngineerHelper({ isFullPage = false }: { isFullPage?: bo
   const [videoPainel, setVideoPainel] = useState('');
   // Ficha padrão (todo equipamento sem ficha própria)
   const [fichaPadrao, setFichaPadrao] = useState<{ product: Product; model: ProductModel } | null>(null);
+  // Equipamento com mais de um modelo: "Ver ficha" abre esta lista para escolher qual abrir ou baixar
+  const [escolhaFicha, setEscolhaFicha] = useState<{ product: Product; modeloId?: string } | null>(null);
+  const [baixandoFichaId, setBaixandoFichaId] = useState<string | null>(null);
   // Ficha individual dos trituradores FAE de escavadeira (UML/S, UML, BL2, UMM)
   const [fichaFae, setFichaFae] = useState<ChaveFichaIndividual | null>(null);
   // Regra do Jeferson: parceiro/indicador e consultor público só veem a ficha
@@ -891,6 +895,64 @@ export default function EngineerHelper({ isFullPage = false }: { isFullPage?: bo
     const tipo = fichaEspecialDe(linkFichaDe(prod, model), `${model.name} ${prod.name}`);
     if (tipo) abrirFichaEspecial(tipo, model.name);
     else setFichaPadrao({ product: prod, model });
+  };
+
+  // "Ver ficha" do painel do consultor: com mais de um modelo, a pessoa escolhe qual abrir ou baixar
+  const verFichaOuEscolher = (prod: Product, model: ProductModel) => {
+    if ((prod.models || []).length > 1) { setEscolhaFicha({ product: prod, modeloId: model.id }); return; }
+    verFicha(prod, model);
+  };
+
+  // "Baixar PDF" da lista de modelos: baixa direto o que já é PDF; o que a ficha monta na hora, gera e baixa;
+  // as fichas com tela própria abrem na tela, que tem o Baixar PDF dela
+  const baixarFicha = async (prod: Product, model: ProductModel) => {
+    if (!podeEnviarFicha || baixandoFichaId) return;
+    const nome = nomeArquivoFicha(model.name || prod.name || 'Roder');
+    const tituloFalha = 'Não consegui baixar a ficha. Tente de novo.';
+    setBaixandoFichaId(model.id);
+    try {
+      const rcu = chaveFichaRcu(model.name, prod.name);
+      if (rcu) { await baixarFichaRcu(rcu); return; }
+      const gt = chaveFichaGt(model.name);
+      if (gt) { await baixarFichaGt(gt); return; }
+      const individual = chaveIndividualDoModelo(model);
+      const link = linkProprioDe(prod, model);
+      const tipo = fichaEspecialDe(linkFichaDe(prod, model), `${model.name} ${prod.name}`);
+      if (individual) {
+        const id = toast.loading('Gerando a ficha em PDF...');
+        try { (await gerarFichaFaePdf(individual)).save(nome); toast.success('PDF baixado.', { id }); }
+        catch { toast.error(tituloFalha, { id }); }
+        return;
+      }
+      if (link && !tipo) {
+        if (link.startsWith('/catalogo/')) {
+          try {
+            const r = await fetch(link);
+            if (!r.ok) throw new Error(String(r.status));
+            baixarBlob(await r.blob(), nome);
+            toast.success('PDF baixado.');
+          } catch { toast.error(tituloFalha); }
+        } else {
+          // arquivo guardado no banco ou link externo: abre no leitor, que tem o botão de baixar
+          openTechnicalSheet(link, model.name);
+          toast.info('Use o botão de baixar no alto do documento.');
+        }
+        return;
+      }
+      if (tipo === 'gmt035') { await baixarFichaGmt(); return; }
+      if (tipo === 'destocador') { await baixarFichaDestocador(); return; }
+      if (tipo === 'sac500') { await baixarFichaSacador(); return; }
+      if (tipo) {
+        abrirFichaEspecial(tipo, model.name);
+        toast.info('Use o botão "Baixar PDF" da ficha.');
+        return;
+      }
+      const id = toast.loading('Gerando a ficha em PDF...');
+      try { (await gerarFichaPadraoPdf(prod, model)).save(nome); toast.success('PDF baixado.', { id }); }
+      catch { toast.error(tituloFalha, { id }); }
+    } finally {
+      setBaixandoFichaId(null);
+    }
   };
 
   // "Enviar ficha" (só equipe): a padrão gera o PDF direto; a especial abre com o Enviar em destaque
@@ -3853,7 +3915,7 @@ Você poderia detalhar se esta produtividade é ideal e qual modelo Roder/FAE se
                 <div className="min-w-0 flex-1">
                   <p className="m-0 fonte-titulo text-[15.5px] font-extrabold leading-tight text-[#1B1E22] truncate">{tituloFicha(prod, model)}</p>
                 </div>
-                <button type="button" onClick={() => verFicha(prod, model)} className="h-10 shrink-0 px-2.5 whitespace-nowrap rounded-[10px] border-[1.5px] border-[#1B1E22] bg-white text-[#1B1E22] font-extrabold text-[13.5px] active:scale-95 transition">Ver ficha</button>
+                <button type="button" onClick={() => verFichaOuEscolher(prod, model)} className="h-10 shrink-0 px-2.5 whitespace-nowrap rounded-[10px] border-[1.5px] border-[#1B1E22] bg-white text-[#1B1E22] font-extrabold text-[13.5px] active:scale-95 transition">Ver ficha</button>
                 {fichaPedida && (
                   <button type="button" onClick={() => enviarFicha(prod, model)} title="Enviar a ficha em PDF" aria-label="Enviar a ficha em PDF" className="h-10 w-10 shrink-0 p-0 rounded-[10px] border-[1.5px] border-[#1FA855] bg-white text-[#0F5E2C] flex items-center justify-center active:scale-95 transition"><FileText className="h-4 w-4" /></button>
                 )}
@@ -3886,7 +3948,7 @@ Você poderia detalhar se esta produtividade é ideal e qual modelo Roder/FAE se
                   </div>
                 </div>
                 <div className={cn('mt-3 grid gap-2', podeEnviarAoCliente ? 'grid-cols-3' : 'grid-cols-2')}>
-                  <button type="button" onClick={() => verFicha(prod, model)} className="h-11 px-1 whitespace-nowrap rounded-xl border-2 border-[#1B1E22] bg-white text-[#1B1E22] font-extrabold text-[14px] active:scale-95 transition">Ver ficha</button>
+                  <button type="button" onClick={() => verFichaOuEscolher(prod, model)} className="h-11 px-1 whitespace-nowrap rounded-xl border-2 border-[#1B1E22] bg-white text-[#1B1E22] font-extrabold text-[14px] active:scale-95 transition">Ver ficha</button>
                   {podeEnviarAoCliente && botaoEnviarCliente(prod, model, 'h-11 px-1 whitespace-nowrap rounded-xl bg-[#1FA855] text-[#fff] font-extrabold text-[14px] active:scale-95 transition disabled:opacity-60', 'Enviar', false)}
                   <button type="button" onClick={() => handleMakeIndication(prod, model)} className="h-11 px-1 whitespace-nowrap rounded-xl bg-[#F6C400] text-[#1B1E22] font-extrabold text-[14px] active:scale-95 transition">Indicar</button>
                 </div>
@@ -5126,7 +5188,7 @@ Você poderia me detalhar os requisitos de acoplamento no trator e o funcionamen
                   <div className="pt-1 space-y-2">
                     <div className="flex gap-2">
                       <Button
-                        onClick={() => verFicha(selectedProduct, selectedModel)}
+                        onClick={() => verFichaOuEscolher(selectedProduct, selectedModel)}
                         className="flex-1 h-11 bg-transparent hover:bg-slate-800 text-white font-black text-xs uppercase tracking-wider rounded-xl border-2 border-slate-200 flex items-center justify-center gap-2"
                       >
                         <FileText className="h-4 w-4" /> Ver ficha
@@ -5478,7 +5540,7 @@ Você poderia me detalhar os requisitos de acoplamento no trator e o funcionamen
                 </div>
               )}
               <div className={cn('mt-3.5 grid gap-2', podeEnviarAoCliente ? 'grid-cols-3' : 'grid-cols-2')}>
-                <button type="button" onClick={() => verFicha(prod, model)} className="h-11 px-1 whitespace-nowrap rounded-xl border-2 border-[#1B1E22] bg-white text-[#1B1E22] font-extrabold text-[13.5px] hover:bg-[#F3F4F6] transition">Ver ficha</button>
+                <button type="button" onClick={() => verFichaOuEscolher(prod, model)} className="h-11 px-1 whitespace-nowrap rounded-xl border-2 border-[#1B1E22] bg-white text-[#1B1E22] font-extrabold text-[13.5px] hover:bg-[#F3F4F6] transition">Ver ficha</button>
                 {podeEnviarAoCliente && botaoEnviarCliente(prod, model, 'h-11 px-1 whitespace-nowrap rounded-xl bg-[#1FA855] hover:bg-[#178a45] text-[#fff] font-extrabold text-[13.5px] transition disabled:opacity-60', 'Enviar', false)}
                 <button type="button" onClick={() => handleMakeIndication(prod, model)} className="h-11 px-1 whitespace-nowrap rounded-xl bg-[#F6C400] hover:bg-[#e2b400] text-[#1B1E22] font-extrabold text-[13.5px] transition">Indicar</button>
               </div>
@@ -6625,6 +6687,24 @@ Você poderia me detalhar os requisitos de acoplamento no trator e o funcionamen
 
         {fichaPadrao && (
           <FichaPadrao product={fichaPadrao.product} model={fichaPadrao.model} onClose={() => setFichaPadrao(null)} />
+        )}
+
+        {escolhaFicha && (
+          <EscolhaModeloFicha
+            produto={escolhaFicha.product}
+            modeloAtualId={escolhaFicha.modeloId}
+            podeBaixar={podeEnviarFicha}
+            ocupadoId={baixandoFichaId}
+            foto={m => fotoDoModelo(escolhaFicha.product, m) || undefined}
+            resumo={m => {
+              const faixa = faixaDoModelo(m);
+              const peso = pesoComUnidade(m);
+              return [faixa ? `Escavadeiras de ${faixaLegivel(faixa)}` : '', peso ? `Peso ${peso}` : ''].filter(Boolean).join(' · ');
+            }}
+            onAbrir={m => verFicha(escolhaFicha.product, m)}
+            onBaixar={m => { baixarFicha(escolhaFicha.product, m); }}
+            onClose={() => setEscolhaFicha(null)}
+          />
         )}
       </div>
 

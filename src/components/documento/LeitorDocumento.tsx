@@ -241,18 +241,28 @@ export default function LeitorDocumento() {
 
   const ehPdfPronto = estado === 'pronto' && !!docRef.current;
   const extensao = arquivo?.tipo === 'application/pdf' ? 'pdf' : (arquivo?.tipo.split('/')[1] || 'pdf').replace('jpeg', 'jpg');
-  const nomeArquivo = `${(pedido.titulo || 'documento').replace(/[^\w\- ]+/g, '').trim() || 'documento'}.${extensao}`;
+  // Só tira o que o Windows não aceita em nome de arquivo. Antes o filtro cortava as letras com acento
+  // e "Ficha técnica" saía "Ficha tcnica".
+  const nomeArquivo = `${(pedido.titulo || 'documento').replace(/[\\/:*?"<>|\u0000-\u001f]+/g, '').replace(/\s+/g, ' ').trim() || 'documento'}.${extensao}`;
   const baixar = async () => {
     if (!arquivo) return;
     const f = new File([arquivo.dados], nomeArquivo, { type: arquivo.tipo });
     const nav: any = navigator;
-    if (nav.canShare && nav.canShare({ files: [f] })) {
-      try { await nav.share({ files: [f], title: pedido.titulo || 'Documento' }); return; } catch { /* cancelou */ }
+    // O "compartilhar" do sistema só substitui o download no celular. No Chrome e no Edge do Windows ele também
+    // existe e abria a janela "Compartilhar do Windows" em vez de baixar: a Gislene e a Heloísa clicavam em baixar
+    // e o arquivo não vinha (09/12/2026). No computador o botão sempre baixa.
+    const celular = typeof window !== 'undefined' && !!window.matchMedia?.('(pointer: coarse)').matches;
+    if (celular && nav.canShare && nav.canShare({ files: [f] })) {
+      try { await nav.share({ files: [f], title: pedido.titulo || 'Documento' }); return; }
+      catch (e: any) { if (e?.name === 'AbortError') return; /* sem compartilhar: cai no download */ }
     }
     const a = document.createElement('a');
     a.href = URL.createObjectURL(f);
     a.download = nomeArquivo;
+    // alguns navegadores só baixam com o link dentro da página
+    document.body.appendChild(a);
     a.click();
+    a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 5000);
   };
 
