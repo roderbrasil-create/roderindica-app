@@ -2178,9 +2178,11 @@ function DashboardCompleto() {
                         </div>
                       ))}
                     </div>
+                    <div className="absolute inset-0 rosca-revelar" data-testid="rosca-funil">
                     <ResponsiveContainer width="100%" height="100%">
                       <PieChart>
                         <Pie
+                          isAnimationActive={false}
                           data={[
                             { name: 'Vendido', value: indications.filter(i => i.status === 'sold').length, cor: '#22c55e' },
                             { name: 'Negociando', value: indications.filter(i => i.status === 'negotiating').length, cor: '#f97316' },
@@ -2207,6 +2209,7 @@ function DashboardCompleto() {
                         />
                       </PieChart>
                     </ResponsiveContainer>
+                    </div>
                   </div>
                 </CardContent>
                 <Link to="/indicacoes" className="block border-t border-border/30 bg-muted/10 group">

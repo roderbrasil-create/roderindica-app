@@ -475,3 +475,15 @@ input:focus::placeholder, textarea:focus::placeholder {
 
 .form-edicao details > summary .seta-abrir { display: inline-block; font-size: 10px; transition: transform .15s; }
 .form-edicao details[open] > summary .seta-abrir { transform: rotate(180deg); }
+
+/* Rosca do Funil de Conversão: o movimento de "fechar o círculo" é feito só em CSS (máscara),
+   sem animação em JavaScript, para não segurar o menu e os botões enquanto desenha. */
+@property --rosca-ang { syntax: '<angle>'; inherits: false; initial-value: 360deg; }
+@keyframes rosca-revelar { from { --rosca-ang: 0deg; } to { --rosca-ang: 360deg; } }
+.rosca-revelar {
+  -webkit-mask-image: conic-gradient(#000 var(--rosca-ang), transparent 0);
+  mask-image: conic-gradient(#000 var(--rosca-ang), transparent 0);
+  animation: rosca-revelar 900ms ease-out both;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: reduce) { .rosca-revelar { animation: none; } }
