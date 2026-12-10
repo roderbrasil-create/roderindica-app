@@ -764,6 +764,9 @@ let garraSucateiraEmAndamento = false;
 const fichasDoSiteEmAndamento = new Set<string>();
 const videosRcuEmAndamento = new Set<string>();
 
+// Ficha oficial do Feller Tesoura CFTA 60 (cód. 1000.1273.0000), enviada pelo Jeferson em 10/12/2026
+const FICHA_CFTA60 = '/catalogo/feller-tesoura/Ficha_Feller_Tesoura_CFTA60.pdf';
+
 export default function Catalog() {
   const { user, profile, realProfile, isImpersonating, isManager, isAdmin, isExternalSeller, isMarketing, auth } = useAuth();
   // Parceiro/indicador só vê a ficha: compartilhar o arquivo fica com a equipe Roder
@@ -1336,6 +1339,25 @@ export default function Catalog() {
           }).catch(err => console.warn('Não consegui atualizar a ficha do Feller de Disco:', err));
         }
 
+        // 10/12/2026 (Jeferson), ficha nova do Feller Tesoura CFTA 60 (cód. 1000.1273.0000): vale UMA vez no produto
+        // que já existe. Liga a ficha só ao modelo CFTA 60 (os outros seguem com a ficha padrão) e acerta o peso
+        // para o do desenho, 2.480 kg. Não mexe em fotos, valor nem nos demais dados do modelo.
+        if (fellerTesoura && (isAdmin || isManager) && !(fellerTesoura as any).ficha_cfta60_2026_12_10) {
+          const modelosCfta = (fellerTesoura.models || []).map((m: any) => {
+            const ehCfta60 = String(m?.id || '') === 'cfta-60' || /^cfta\s*-?\s*60$/i.test(String(m?.name || '').trim());
+            if (!ehCfta60) return m;
+            return {
+              ...m,
+              pdf_url: FICHA_CFTA60,
+              technical_specs: { ...(m.technical_specs || {}), codigo_roder: '1000.1273.0000', peso: '2480 kg' },
+            };
+          });
+          updateDoc(doc(db, 'products', fellerTesoura.id), {
+            models: modelosCfta,
+            ficha_cfta60_2026_12_10: true,
+          }).catch(err => console.warn('Não consegui atualizar a ficha do Feller Tesoura CFTA 60:', err));
+        }
+
         const destocadorBroca = data.find(p => p.name === 'Destocador Tipo Broca');
         if (!destocadorBroca && data.length > 0) {
           addDestocadorBroca();
@@ -1850,9 +1872,11 @@ export default function Catalog() {
             id: 'cfta-60',
             name: 'CFTA 60',
             base_value: 0,
+            pdf_url: FICHA_CFTA60,
             technical_specs: {
+              codigo_roder: '1000.1273.0000',
               diametro_max_corte: '600 mm',
-              peso: '2080 kg',
+              peso: '2480 kg',
               n_facas: '2',
               acumulador: 'SIM',
               carregadeira: '-',
