@@ -1265,6 +1265,18 @@ export default function Catalog() {
             .catch(err => console.warn('Não consegui incluir a CASE CX220 no engate:', err));
         }
 
+        // 10/12/2026 (Jeferson): o engate 6000.7000.0013 também serve na XCMG 180. UMA vez (a marca no produto evita refazer).
+        const engateXcmg = data.find(p => p.id === 'engate-rapido-hidraulico-dhg');
+        if (engateXcmg && (isAdmin || isManager) && !(engateXcmg as any).xcmg180_engate_2026_12_10) {
+          const modelosXcmg = (engateXcmg.models || []).map((m: any) => {
+            const maq = String(m?.technical_specs?.maquina || '');
+            if (m?.technical_specs?.codigo_roder !== '6000.7000.0013' || /XCMG\s*180/i.test(maq)) return m;
+            return { ...m, technical_specs: { ...m.technical_specs, maquina: `${maq}, XCMG 180` } };
+          });
+          updateDoc(doc(db, 'products', engateXcmg.id), { models: modelosXcmg, xcmg180_engate_2026_12_10: true })
+            .catch(err => console.warn('Não consegui incluir a XCMG 180 no engate:', err));
+        }
+
         // 10/12/2026 (Jeferson): ficha específica do engate 6000.7000.0014 (DHG-08, CAT 320D/GC/NG). UMA vez (a marca no produto
         // evita refazer). Liga a ficha só a esse modelo; os demais seguem com a ficha de todos os modelos.
         const engateDhg08 = data.find(p => p.id === 'engate-rapido-hidraulico-dhg');
@@ -1621,7 +1633,7 @@ export default function Catalog() {
           modelo('6000.7000.0010', 'DHG-06', 'PINO 60/65 x 255 x 375 mm', 'SANY 135/155'),
           modelo('6000.7000.0011', 'DHG-06', 'PINO 65 x 275 x 380 mm', 'VOLVO 140'),
           modelo('6000.7000.0012', 'DHG-06', 'PINO 65 x 255 x 365 mm', 'XCMG 150'),
-          modelo('6000.7000.0013', 'DHG-08', 'PINO 80 x 337 x 475 mm', 'XCMG 225'),
+          modelo('6000.7000.0013', 'DHG-08', 'PINO 80 x 337 x 475 mm', 'XCMG 225, XCMG 180'),
           modelo('6000.7000.0014', 'DHG-08', 'PINO 80 x 310 x 445 mm', 'CAT 320D/GC/NG'),
           modelo('6000.7000.0015', 'DHG-08', 'PINO 80 x 330 x 460 mm', 'HYUNDAI 210/220, PC210/200, SANY 215, VOLVO 220, CASE CX220'),
           modelo('6000.7000.0016', 'DHG-06', 'PINO 60 x 260 x 375 mm', 'PC130'),
