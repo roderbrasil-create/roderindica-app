@@ -766,6 +766,7 @@ const videosRcuEmAndamento = new Set<string>();
 
 // Ficha oficial do Feller Tesoura CFTA 60 (cód. 1000.1273.0000), enviada pelo Jeferson em 10/12/2026
 const FICHA_CFTA60 = '/catalogo/feller-tesoura/Ficha_Feller_Tesoura_CFTA60.pdf';
+const FICHA_ENGATE_DHG08_CAT320 = '/catalogo/engate/Ficha_Engate_DHG-08_CAT_320.pdf';
 
 export default function Catalog() {
   const { user, profile, realProfile, isImpersonating, isManager, isAdmin, isExternalSeller, isMarketing, auth } = useAuth();
@@ -1264,6 +1265,18 @@ export default function Catalog() {
             .catch(err => console.warn('Não consegui incluir a CASE CX220 no engate:', err));
         }
 
+        // 10/12/2026 (Jeferson): ficha específica do engate 6000.7000.0014 (DHG-08, CAT 320D/GC/NG). UMA vez (a marca no produto
+        // evita refazer). Liga a ficha só a esse modelo; os demais seguem com a ficha de todos os modelos.
+        const engateDhg08 = data.find(p => p.id === 'engate-rapido-hidraulico-dhg');
+        if (engateDhg08 && (isAdmin || isManager) && !(engateDhg08 as any).ficha_dhg08_cat320_2026_12_10) {
+          const modelosDhg08 = (engateDhg08.models || []).map((m: any) => {
+            if (m?.technical_specs?.codigo_roder !== '6000.7000.0014') return m;
+            return { ...m, pdf_url: FICHA_ENGATE_DHG08_CAT320 };
+          });
+          updateDoc(doc(db, 'products', engateDhg08.id), { models: modelosDhg08, ficha_dhg08_cat320_2026_12_10: true })
+            .catch(err => console.warn('Não consegui ligar a ficha do engate DHG-08 CAT 320:', err));
+        }
+
         // Garra Sucateira GSR (400 e 600): cria uma vez, com id fixo (nunca dois cadastros)
         if ((isAdmin || isManager) && data.length > 0 && !data.some(p => p.id === 'garra-sucateira-gsr' || (p.name || '').toLowerCase().includes('sucateira'))) {
           addGarraSucateira();
@@ -1581,7 +1594,7 @@ export default function Catalog() {
         name: `${dhg} | ${maquina.split(',')[0]}`,
         base_value: PRECO[dhg],
         images: [dhg === 'DHG-02' ? img : imgPrincipal],
-        pdf_url: ficha,
+        pdf_url: codigo === '6000.7000.0014' ? FICHA_ENGATE_DHG08_CAT320 : ficha,
         technical_specs: {
           codigo_roder: codigo,
           modelo_engate: dhg,
