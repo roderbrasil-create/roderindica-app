@@ -681,6 +681,53 @@ export async function notifyClosedOrder(params: {
   return { success: result.success, total: recipients.length };
 }
 
+
+// Tipo do anexo pelo nome do arquivo gravado no link do Storage (o link guarda o caminho codificado)
+function tipoDoAnexo(url: string): 'imagem' | 'video' | 'audio' | 'arquivo' {
+  let caminho = url;
+  try { caminho = decodeURIComponent(url.split('?')[0]); } catch { /* usa o link cru */ }
+  const ext = (caminho.split('.').pop() || '').toLowerCase();
+  if (['jpg', 'jpeg', 'png', 'webp', 'gif', 'heic', 'heif', 'bmp'].includes(ext)) return 'imagem';
+  if (['mp4', 'mov', 'webm', 'avi', 'mkv', '3gp', 'm4v'].includes(ext)) return 'video';
+  if (['mp3', 'm4a', 'wav', 'ogg', 'aac', 'opus'].includes(ext)) return 'audio';
+  return 'arquivo';
+}
+
+function nomeDoAnexo(url: string): string {
+  try {
+    const caminho = decodeURIComponent(url.split('?')[0]);
+    const nome = caminho.split('/').pop() || 'arquivo';
+    return nome.replace(/^\d{10,}_/, '');
+  } catch { return 'arquivo'; }
+}
+
+function escaparHtml(t: any): string {
+  return String(t ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+// Bloco "Fotos, vídeos e arquivos da indicação" do e-mail do vendedor: tudo que foi anexado entra,
+// fotos aparecem na hora e o resto vira botão com o link (e-mail não carrega vídeo dentro).
+export function blocoAnexosHtml(indication: any): string {
+  const urls: string[] = Array.isArray(indication?.media_urls) ? indication.media_urls.filter((u: any) => typeof u === 'string' && u) : [];
+  if (urls.length === 0) return '';
+  const imagens = urls.filter(u => tipoDoAnexo(u) === 'imagem');
+  const outros = urls.filter(u => tipoDoAnexo(u) !== 'imagem');
+  const rotulo = { video: '🎬 Vídeo', audio: '🎧 Áudio', arquivo: '📎 Arquivo' } as const;
+  return `
+    <div style="background-color: #f8fafc; border: 1px solid #e2e8f0; padding: 18px; margin: 20px 0; border-radius: 8px;">
+      <h3 style="margin: 0 0 10px 0; color: #1e293b; font-size: 15px; text-transform: uppercase; font-weight: 800; border-bottom: 1px solid #e2e8f0; padding-bottom: 4px;">
+        Fotos, vídeos e arquivos da indicação (${urls.length})
+      </h3>
+      ${imagens.length ? `<div>${imagens.map(u => `
+        <a href="${escaparHtml(u)}" style="text-decoration: none;"><img src="${escaparHtml(u)}" alt="Foto da indicação" width="170" style="width: 170px; max-width: 45%; height: auto; border-radius: 6px; border: 1px solid #cbd5e1; margin: 0 6px 6px 0;"></a>`).join('')}</div>` : ''}
+      ${outros.map(u => {
+        const t = tipoDoAnexo(u) as 'video' | 'audio' | 'arquivo';
+        return `<p style="margin: 6px 0;"><a href="${escaparHtml(u)}" style="display: inline-block; background-color: #1e293b; color: #ffffff; padding: 8px 14px; border-radius: 6px; font-size: 13px; font-weight: bold; text-decoration: none;">${rotulo[t]}: ${escaparHtml(nomeDoAnexo(u))}</a></p>`;
+      }).join('')}
+      <p style="margin: 8px 0 0 0; font-size: 11px; color: #64748b;">Clique na foto ou no botão para abrir em tamanho original.</p>
+    </div>`;
+}
+
 export async function notifyLeadAssignment(
   indication: any,
   seller: { name: string; email: string; phone?: string },
@@ -688,6 +735,17 @@ export async function notifyLeadAssignment(
 ) {
   try {
     console.log('[NOTIFICATION] notifyLeadAssignment triggering for:', indication.client_name);
+
+    // Fotos e vídeos sobem em segundo plano depois que a indicação é criada: lê a versão mais nova
+    // para o vendedor receber tudo o que foi anexado, e não só o que estava na tela da triagem.
+    if (indication?.id) {
+      try {
+        const atual = await getDoc(doc(db, 'indications', indication.id));
+        if (atual.exists()) indication = { ...indication, ...atual.data() };
+      } catch (e) {
+        console.warn('[NOTIFICATION] não foi possível reler a indicação, usando a cópia da tela:', e);
+      }
+    }
 
     // 1. Send email to the designated internal salesperson
     const sellerSubject = `🚀 NOVO LEAD COMERCIAL: ${indication.client_name || 'Cliente'} - Parceiro: ${partner.name}`;
@@ -747,11 +805,13 @@ export async function notifyLeadAssignment(
             ${itemsListHtml}
             ${indication.description ? `
               <div style="margin-top: 12px; padding-top: 10px; border-top: 1px dashed #fef3c7;">
-                <p style="margin: 0; font-size: 11px; font-weight: bold; color: #b45309; text-transform: uppercase;">Descrição da Necessidade:</p>
-                <p style="margin: 3px 0 0 0; font-size: 12px; color: #475569; font-style: italic;">"${indication.description}"</p>
+                <p style="margin: 0; font-size: 11px; font-weight: bold; color: #b45309; text-transform: uppercase;">Observação / Descrição da Necessidade:</p>
+                <p style="margin: 3px 0 0 0; font-size: 13px; color: #334155; white-space: pre-wrap;">${escaparHtml(indication.description)}</p>
               </div>
             ` : ''}
           </div>
+
+          ${blocoAnexosHtml(indication)}
 
           <!-- Partner Card -->
           <div style="background-color: #f8fafc; border: 1px solid #e2e8f0; padding: 18px; margin: 20px 0; border-radius: 8px;">
