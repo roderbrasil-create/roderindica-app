@@ -78,7 +78,10 @@ export default function PublicBudgetRequest() {
   
   // Model logic: prioritize selected model state
   const activeModel = product?.models?.find(m => m.id === selectedModelId) || model;
-  const displayModelName = activeModel?.name || (urlModelName && urlModelName !== 'null' ? decodeURIComponent(urlModelName) : '');
+  // 11/12/2026: engate 6000.7000.0013 serve na XCMG 180 e 225. Nome e ficha certos NO CÓDIGO, para o link do cliente
+  // não depender de alguém abrir o Catálogo para o cadastro ser atualizado.
+  const ehEngateXcmg = (activeModel as any)?.technical_specs?.codigo_roder === '6000.7000.0013';
+  const displayModelName = ehEngateXcmg ? 'DHG-08 | XCMG 180 / 225' : (activeModel?.name || (urlModelName && urlModelName !== 'null' ? decodeURIComponent(urlModelName) : ''));
 
   // fotos do endereço antigo do AI Studio (run.app) não abrem mais: ficam de fora
   const fotoValida = (u?: string) => !!u && !/\.run\.app\//.test(u);
@@ -424,7 +427,7 @@ export default function PublicBudgetRequest() {
   const pecasUrls = [(activeModel as any)?.parts_manual_url, (product as any)?.parts_manual_url].filter(Boolean);
   const candidatasFicha: string[] = [(activeModel as any)?.pdf_url, (product as any)?.pdf_url].filter(Boolean);
   const ehGmt035 = /gmt\s*-?\s*035/i.test(`${displayProductName} ${displayModelName}`);
-  const fichaUrl = (ehGmt035 ? '/fichas-gmt/Ficha_GMT_035_Guindaste.pdf' : '') ||
+  const fichaUrl = (ehEngateXcmg ? '/catalogo/engate/Ficha_Engate_DHG-08_XCMG_180_225.pdf' : '') || (ehGmt035 ? '/fichas-gmt/Ficha_GMT_035_Guindaste.pdf' : '') ||
     candidatasFicha.find(u => !ehDePecas(u) && !pecasUrls.includes(u)) || '';
   const primeiroNome = formData.client_name.trim().split(/\s+/)[0] || '';
 

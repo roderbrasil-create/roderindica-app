@@ -11,3 +11,9 @@ test('ficha do engate DHG-08 XCMG 180/225 existe e está ligada só ao código 6
   assert.match(catalog, /codigo_roder !== '6000\.7000\.0013'\) return m;\s*\n\s*return \{ \.\.\.m, name: NOME_ENGATE_XCMG/);
   assert.match(catalog, /NOME_ENGATE_XCMG = 'DHG-08 \| XCMG 180 \/ 225'/);
 });
+
+test('o link do cliente usa a ficha e o nome da XCMG 180/225 pelo código, sem depender do cadastro', () => {
+  const pagina = readFileSync('src/pages/PublicBudgetRequest.tsx', 'utf8');
+  assert.match(pagina, /codigo_roder === '6000\.7000\.0013'/);
+  assert.match(pagina, /ehEngateXcmg \? '\/catalogo\/engate\/Ficha_Engate_DHG-08_XCMG_180_225\.pdf'/);
+});
