@@ -767,6 +767,8 @@ const videosRcuEmAndamento = new Set<string>();
 // Ficha oficial do Feller Tesoura CFTA 60 (cód. 1000.1273.0000), enviada pelo Jeferson em 10/12/2026
 const FICHA_CFTA60 = '/catalogo/feller-tesoura/Ficha_Feller_Tesoura_CFTA60.pdf';
 const FICHA_ENGATE_DHG08_CAT320 = '/catalogo/engate/Ficha_Engate_DHG-08_CAT_320.pdf';
+const FICHA_ENGATE_DHG08_XCMG = '/catalogo/engate/Ficha_Engate_DHG-08_XCMG_180_225.pdf';
+const NOME_ENGATE_XCMG = 'DHG-08 | XCMG 180 / 225';
 
 export default function Catalog() {
   const { user, profile, realProfile, isImpersonating, isManager, isAdmin, isExternalSeller, isMarketing, auth } = useAuth();
@@ -1289,6 +1291,18 @@ export default function Catalog() {
             .catch(err => console.warn('Não consegui ligar a ficha do engate DHG-08 CAT 320:', err));
         }
 
+        // 11/12/2026 (Jeferson): ficha específica do engate 6000.7000.0013 (DHG-08, XCMG 180 e 225) e nome com as duas máquinas.
+        // UMA vez (a marca no produto evita refazer). O cliente abria a ficha geral e o nome dizia só XCMG 225.
+        const engateXcmgFicha = data.find(p => p.id === 'engate-rapido-hidraulico-dhg');
+        if (engateXcmgFicha && (isAdmin || isManager) && !(engateXcmgFicha as any).ficha_dhg08_xcmg_2026_12_11) {
+          const modelosXcmgFicha = (engateXcmgFicha.models || []).map((m: any) => {
+            if (m?.technical_specs?.codigo_roder !== '6000.7000.0013') return m;
+            return { ...m, name: NOME_ENGATE_XCMG, pdf_url: FICHA_ENGATE_DHG08_XCMG };
+          });
+          updateDoc(doc(db, 'products', engateXcmgFicha.id), { models: modelosXcmgFicha, ficha_dhg08_xcmg_2026_12_11: true })
+            .catch(err => console.warn('Não consegui ligar a ficha do engate XCMG 180/225:', err));
+        }
+
         // Garra Sucateira GSR (400 e 600): cria uma vez, com id fixo (nunca dois cadastros)
         if ((isAdmin || isManager) && data.length > 0 && !data.some(p => p.id === 'garra-sucateira-gsr' || (p.name || '').toLowerCase().includes('sucateira'))) {
           addGarraSucateira();
@@ -1617,10 +1631,10 @@ export default function Catalog() {
       const PRECO: Record<string, number> = { 'DHG-02': 9800, 'DHG-06': 14175, 'DHG-08': 19775 };
       const modelo = (codigo: string, dhg: string, pino: string, maquina: string) => ({
         id: `engate-${codigo.replace(/\./g, '')}`,
-        name: `${dhg} | ${maquina.split(',')[0]}`,
+        name: codigo === '6000.7000.0013' ? NOME_ENGATE_XCMG : `${dhg} | ${maquina.split(',')[0]}`,
         base_value: PRECO[dhg],
         images: [dhg === 'DHG-02' ? img : imgPrincipal],
-        pdf_url: codigo === '6000.7000.0014' ? FICHA_ENGATE_DHG08_CAT320 : ficha,
+        pdf_url: codigo === '6000.7000.0014' ? FICHA_ENGATE_DHG08_CAT320 : codigo === '6000.7000.0013' ? FICHA_ENGATE_DHG08_XCMG : ficha,
         technical_specs: {
           codigo_roder: codigo,
           modelo_engate: dhg,
