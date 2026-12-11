@@ -114,6 +114,7 @@ import { abrirDocumento } from '../lib/abrirDocumento';
 import { ehFichaPropria } from '../lib/fichaPropria';
 import { modelosComFichaDoSite } from '../lib/fichasDoSite';
 import { EnvioDeVideo } from '../components/catalog/EnvioDeVideo';
+import { FICHA_ENGATE_POR_CODIGO, NOME_ENGATE_POR_CODIGO } from '../lib/fichasEngate';
 
 function SmartImage({ src, alt, className, zoom = 1, objectFit = 'cover', ...props }: any) {
   const [resolvedSrc, setResolvedSrc] = useState('');
@@ -1301,6 +1302,20 @@ export default function Catalog() {
           });
           updateDoc(doc(db, 'products', engateXcmgFicha.id), { models: modelosXcmgFicha, ficha_dhg08_xcmg_2026_12_11: true })
             .catch(err => console.warn('Não consegui ligar a ficha do engate XCMG 180/225:', err));
+        }
+
+        // 11/12/2026 (Jeferson): ficha individual de TODOS os modelos do engate, pelo código Roder. UMA vez (a marca no produto
+        // evita refazer). O card principal segue com a ficha de todos os modelos.
+        const engateTodas = data.find(p => p.id === 'engate-rapido-hidraulico-dhg');
+        if (engateTodas && (isAdmin || isManager) && !(engateTodas as any).fichas_engate_todas_2026_12_11) {
+          const modelosTodas = (engateTodas.models || []).map((m: any) => {
+            const cod = String(m?.technical_specs?.codigo_roder || '');
+            const ficha = FICHA_ENGATE_POR_CODIGO[cod];
+            if (!ficha) return m;
+            return { ...m, pdf_url: ficha, ...(NOME_ENGATE_POR_CODIGO[cod] ? { name: NOME_ENGATE_POR_CODIGO[cod] } : {}) };
+          });
+          updateDoc(doc(db, 'products', engateTodas.id), { models: modelosTodas, fichas_engate_todas_2026_12_11: true })
+            .catch(err => console.warn('Não consegui ligar as fichas individuais do engate:', err));
         }
 
         // Garra Sucateira GSR (400 e 600): cria uma vez, com id fixo (nunca dois cadastros)

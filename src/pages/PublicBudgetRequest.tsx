@@ -29,6 +29,7 @@ import { perfilInstalacao, TEXTOS_INSTALACAO, frasePara } from '../lib/instalaca
 import { ImageLightbox } from '../components/ui/ImageLightbox';
 import { PlayerVideo } from '../components/video/VideoEquipamento';
 import { tituloFicha } from '../lib/tituloFicha';
+import { FICHA_ENGATE_POR_CODIGO, NOME_ENGATE_POR_CODIGO } from '../lib/fichasEngate';
 import { videoDoEquipamento } from '../lib/videoEquipamento';
 import { comDestocadorDthCorrigido } from '../lib/destocadorDth';
 
@@ -81,7 +82,8 @@ export default function PublicBudgetRequest() {
   // 11/12/2026: engate 6000.7000.0013 serve na XCMG 180 e 225. Nome e ficha certos NO CÓDIGO, para o link do cliente
   // não depender de alguém abrir o Catálogo para o cadastro ser atualizado.
   const ehEngateXcmg = (activeModel as any)?.technical_specs?.codigo_roder === '6000.7000.0013';
-  const displayModelName = ehEngateXcmg ? 'DHG-08 | XCMG 180 / 225' : (activeModel?.name || (urlModelName && urlModelName !== 'null' ? decodeURIComponent(urlModelName) : ''));
+  const codigoEngate: string = String((activeModel as any)?.technical_specs?.codigo_roder || '');
+  const displayModelName = ehEngateXcmg ? 'DHG-08 | XCMG 180 / 225' : NOME_ENGATE_POR_CODIGO[codigoEngate] ? NOME_ENGATE_POR_CODIGO[codigoEngate] : (activeModel?.name || (urlModelName && urlModelName !== 'null' ? decodeURIComponent(urlModelName) : ''));
 
   // fotos do endereço antigo do AI Studio (run.app) não abrem mais: ficam de fora
   const fotoValida = (u?: string) => !!u && !/\.run\.app\//.test(u);
@@ -428,7 +430,7 @@ export default function PublicBudgetRequest() {
   const candidatasFicha: string[] = [(activeModel as any)?.pdf_url, (product as any)?.pdf_url].filter(Boolean);
   const ehGmt035 = /gmt\s*-?\s*035/i.test(`${displayProductName} ${displayModelName}`);
   const ehEngateCat320 = (activeModel as any)?.technical_specs?.codigo_roder === '6000.7000.0014';
-  const fichaUrl = (ehEngateCat320 ? '/catalogo/engate/Ficha_Engate_DHG-08_CAT_320.pdf' : '') || (ehEngateXcmg ? '/catalogo/engate/Ficha_Engate_DHG-08_XCMG_180_225.pdf' : '') || (ehGmt035 ? '/fichas-gmt/Ficha_GMT_035_Guindaste.pdf' : '') ||
+  const fichaUrl = FICHA_ENGATE_POR_CODIGO[codigoEngate] || (ehEngateCat320 ? '/catalogo/engate/Ficha_Engate_DHG-08_CAT_320.pdf' : '') || (ehEngateXcmg ? '/catalogo/engate/Ficha_Engate_DHG-08_XCMG_180_225.pdf' : '') || (ehGmt035 ? '/fichas-gmt/Ficha_GMT_035_Guindaste.pdf' : '') ||
     candidatasFicha.find(u => !ehDePecas(u) && !pecasUrls.includes(u)) || '';
   const primeiroNome = formData.client_name.trim().split(/\s+/)[0] || '';
 
