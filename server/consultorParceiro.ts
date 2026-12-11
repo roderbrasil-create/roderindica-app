@@ -29,6 +29,36 @@ export interface DepsConsultorParceiro {
   campoApagado?: () => any;
   // Arquivo do Storage do projeto para "Enviar o vídeo": tipo, tamanho e o fluxo de leitura (nulo se não existe)
   abrirArquivoStorage?: (bucket: string, caminho: string) => Promise<{ contentType: string; tamanho: number; stream: any } | null>;
+  // "Mandar tudo de uma vez": a IA lê o texto, o print ou o PDF e devolve os campos da indicação (nunca inventa)
+  extrairIndicacao?: (texto: string, anexos: { mime: string; base64: string }[]) => Promise<any>;
+  // Guarda um anexo da indicação no Storage do projeto e devolve o link (com token de download)
+  salvarAnexo?: (caminho: string, bytes: Buffer, mime: string) => Promise<string>;
+}
+
+// Anexos da indicação feita pela conversa: foto, print, vídeo, PDF ou áudio. Limites do que o servidor aceita.
+export const ANEXOS_MAX = 8;
+export const ANEXO_MAX_BYTES = 30 * 1024 * 1024;
+export const ANEXO_TIPOS = /^(image\/(jpeg|png|webp|gif|heic|heif)|video\/(mp4|quicktime|webm|3gpp|x-m4v)|audio\/[a-z0-9.+-]+|application\/pdf)$/;
+export function nomeSeguroDoAnexo(nome: string): string {
+  const base = String(nome || 'arquivo').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9._-]+/g, '_').replace(/^\.+/, '').slice(-80);
+  return base || 'arquivo';
+}
+export interface AnexoRecebido { nome: string; mime: string; base64: string }
+// Confere a lista de anexos do pedido; devolve a lista limpa ou o motivo da recusa
+export function lerAnexos(bruto: any): { ok: true; anexos: AnexoRecebido[] } | { ok: false; erro: string } {
+  if (bruto === undefined || bruto === null || bruto === '') return { ok: true, anexos: [] };
+  if (!Array.isArray(bruto)) return { ok: false, erro: 'Anexos inválidos.' };
+  if (bruto.length > ANEXOS_MAX) return { ok: false, erro: `No máximo ${ANEXOS_MAX} arquivos por indicação.` };
+  const anexos: AnexoRecebido[] = [];
+  for (const a of bruto) {
+    const mime = String(a?.mime || '').toLowerCase().split(';')[0].trim();
+    const base64 = String(a?.base64 || '').replace(/^data:[^,]*,/, '');
+    if (!ANEXO_TIPOS.test(mime)) return { ok: false, erro: 'Só aceito foto, vídeo, áudio ou PDF.' };
+    if (!/^[A-Za-z0-9+/=\s]+$/.test(base64) || base64.length < 8) return { ok: false, erro: 'Arquivo inválido.' };
+    if (Math.floor(base64.length * 3 / 4) > ANEXO_MAX_BYTES) return { ok: false, erro: 'Arquivo grande demais (máximo 30 MB cada).' };
+    anexos.push({ nome: nomeSeguroDoAnexo(String(a?.nome || '')), mime, base64 });
+  }
+  return { ok: true, anexos };
 }
 
 // "Enviar o vídeo" baixa o arquivo para mandar pelo celular. O Storage do Firebase não libera CORS para
@@ -308,6 +338,42 @@ export function criarRotasConsultorParceiro(deps: DepsConsultorParceiro) {
     await Promise.allSettled(envios);
   }
 
+  // POST /api/consultor/indicacao-rascunho  { p?, texto?, anexos?: [{nome, mime, base64}] }
+  // Lê o que a pessoa mandou de uma vez (texto, áudio, print, PDF) e devolve os campos para conferir.
+  // Não grava nada: quem grava é a rota da indicação, depois que a pessoa confirma o resumo.
+  async function rotaRascunho(req: any, res: any) {
+    try {
+      if (passouLimite(`consrasc-ip:${ipDe(req)}`, 40, 60 * 60 * 1000)) return res.status(429).json({ error: 'Muitos pedidos seguidos. Espere um pouco.' });
+      const dono = await donoDoPedido(req);
+      if ('erro' in dono) return res.status(dono.erro).json({ error: dono.msg });
+      if (passouLimite(`consrasc-h:${dono.uid}`, 30, 60 * 60 * 1000)) return res.status(429).json({ error: 'Muitos pedidos seguidos. Espere um pouco.' });
+      if (!deps.extrairIndicacao) return res.status(500).json({ error: 'Leitura automática indisponível.' });
+      const texto = limpaTexto(req.body?.texto, 4000);
+      const lidos = lerAnexos(req.body?.anexos);
+      if (!lidos.ok) return res.status(400).json({ error: lidos.erro });
+      // a IA só lê foto, áudio e PDF; vídeo não entra na leitura (segue só como anexo)
+      const paraLer = lidos.anexos.filter(a => !a.mime.startsWith('video/')).map(a => ({ mime: a.mime, base64: a.base64 }));
+      if (!texto && paraLer.length === 0) return res.status(400).json({ error: 'Mande o texto, o áudio ou o print do cliente.' });
+      const r: any = await deps.extrairIndicacao(texto, paraLer);
+      const tel = validarTelefoneBR(String(r?.telefone || ''));
+      const local = lerCidadeUf(String(r?.cidade || ''));
+      const c = String(r?.cnpj || '').trim() ? validarCnpj(String(r.cnpj)) : null;
+      const lista = (Array.isArray(r?.equipamentos) ? r.equipamentos : []).map((e: any) => limpaTexto(e, 120)).filter((e: string) => e.length >= 2).slice(0, 6);
+      res.json({
+        ok: true,
+        cliente: limpaTexto(r?.cliente, 120),
+        telefone: tel.ok ? tel.formatado : '',
+        cidade: local ? `${local.cidade}, ${local.uf}` : '',
+        cnpj: c && c.ok ? c.formatado : '',
+        equipamentos: lista,
+        maquina: limpaTexto(r?.maquina, 120),
+        observacao: limpaTexto(r?.observacao, 1500),
+      });
+    } catch {
+      if (!res.headersSent) res.status(500).json({ error: 'Não consegui ler. Tente de novo ou use o passo a passo.' });
+    }
+  }
+
   // POST /api/consultor/indicacao
   // { p?, equipamento: { nome, pid?, mid? }, cliente, telefone, cidade (ex. "Sorriso - MT"), cnpj? }
   async function rotaIndicacao(req: any, res: any) {
@@ -331,6 +397,14 @@ export function criarRotasConsultorParceiro(deps: DepsConsultorParceiro) {
       }
       const equip = await equipamentoDe(b);
       if (!equip) return res.status(400).json({ error: 'Informe o equipamento.' });
+      // junto do principal: kit, ponteira, link, engate (só texto, o vendedor define os códigos depois)
+      const extras: string[] = (Array.isArray(b.equipamentos_extras) ? b.equipamentos_extras : [])
+        .map((e: any) => limpaTexto(e, 120)).filter((e: string) => e.length >= 2).slice(0, 6);
+      const observacao = limpaTexto(b.observacao, 1500);
+      const maquina = limpaTexto(b.maquina, 120);
+      const lidos = lerAnexos(b.anexos);
+      if (!lidos.ok) return res.status(400).json({ error: lidos.erro });
+      if (lidos.anexos.length && !deps.salvarAnexo) return res.status(500).json({ error: 'Anexos indisponíveis no momento.' });
 
       // limite por dono: 20 por dia (conta no banco, vale mesmo depois de reiniciar o servidor)
       const agoraMs = agora().getTime();
@@ -352,7 +426,8 @@ export function criarRotasConsultorParceiro(deps: DepsConsultorParceiro) {
       const ref = db.collection('indications').doc();
       const localizacao = `${local.cidade} - ${local.uf}`;
       const descricao = 'Indicação feita pela conversa do Consultor Roder.' +
-        (!equip.pid ? ' Equipamento escrito pelo indicador.' : !equip.mid ? ' Modelo a definir com a Roder.' : '');
+        (!equip.pid ? ' Equipamento escrito pelo indicador.' : !equip.mid ? ' Modelo a definir com a Roder.' : '') +
+        (observacao ? `\n\n${observacao}` : '');
       const dados: any = {
         client_name: cliente,
         client_person_name: cliente,
@@ -360,14 +435,17 @@ export function criarRotasConsultorParceiro(deps: DepsConsultorParceiro) {
         client_email: '',
         client_cnpj: cnpj,
         client_location: localizacao,
-        base_machine: '',
+        base_machine: maquina,
         machine_details: '',
         machine_porte: '',
         description: descricao,
         is_icms_contributor: false,
         ai_score: 'hot',
         id: ref.id,
-        items: [{ id: equip.mid ? `model-${equip.mid}` : (equip.pid || 'custom-item'), product_name: equip.nome, quantity: 1 }],
+        items: [
+          { id: equip.mid ? `model-${equip.mid}` : (equip.pid || 'custom-item'), product_name: equip.nome, quantity: 1 },
+          ...extras.map((e, i) => ({ id: `custom-item-${i + 2}`, product_name: e, quantity: 1 })),
+        ],
         options: [],
         origin_type: ehEquipe ? 'direct' : 'partner',
         is_client_referral: false,
@@ -395,7 +473,7 @@ export function criarRotasConsultorParceiro(deps: DepsConsultorParceiro) {
           type: 'system',
           author_name: dono.nome || 'Sistema',
           created_at: iso,
-          content: `Indicação inicial enviada pela conversa do Consultor Roder${dono.via === 'link' ? ' (link pessoal do parceiro)' : ''}.\n\nSOLICITAÇÃO: 1x ${equip.nome}\n\nCLIENTE: ${cliente} | ${tel.formatado} | ${localizacao}${cnpj ? ` | CNPJ ${cnpj}` : ''}`,
+          content: `Indicação inicial enviada pela conversa do Consultor Roder${dono.via === 'link' ? ' (link pessoal do parceiro)' : ''}.\n\nSOLICITAÇÃO: 1x ${equip.nome}${extras.map(e => `, 1x ${e}`).join('')}${maquina ? `\n\nMÁQUINA: ${maquina}` : ''}${observacao ? `\n\nOBSERVAÇÃO: ${observacao}` : ''}\n\nCLIENTE: ${cliente} | ${tel.formatado} | ${localizacao}${cnpj ? ` | CNPJ ${cnpj}` : ''}`,
           attachments: [],
         }],
         created_at: iso,
@@ -406,6 +484,15 @@ export function criarRotasConsultorParceiro(deps: DepsConsultorParceiro) {
       };
       if (equip.pid) dados.product_id = equip.pid;
       if (equip.mid) dados.model_id = equip.mid;
+      // anexos (foto, print, vídeo, PDF): vão para o Storage antes de gravar, para o vendedor receber tudo no e-mail
+      if (lidos.anexos.length) {
+        const urls: string[] = [];
+        for (const a of lidos.anexos) {
+          try { urls.push(await deps.salvarAnexo!(`indications/${ref.id}/${agoraMs}_${urls.length}_${a.nome}`, Buffer.from(a.base64, 'base64'), a.mime)); } catch { /* um arquivo ruim não derruba a indicação */ }
+        }
+        dados.media_urls = urls;
+        dados.media_upload_status = urls.length === lidos.anexos.length ? 'completed' : 'partial';
+      }
       await ref.set(dados);
       res.json({ ok: true, id: ref.id });
 
@@ -514,7 +601,7 @@ export function criarRotasConsultorParceiro(deps: DepsConsultorParceiro) {
     }
   }
 
-  return { rotaLink, rotaResolver, rotaLinkCliente, rotaIndicacao, rotaVideoArquivo, donoDoToken, linkDoUsuario };
+  return { rotaLink, rotaResolver, rotaLinkCliente, rotaIndicacao, rotaRascunho, rotaVideoArquivo, donoDoToken, linkDoUsuario };
 }
 
 export function registrarConsultorParceiro(app: any, deps: DepsConsultorParceiro) {
@@ -523,6 +610,7 @@ export function registrarConsultorParceiro(app: any, deps: DepsConsultorParceiro
   app.get('/api/consultor/parceiro/:token', r.rotaResolver);
   app.post('/api/consultor/link-cliente', r.rotaLinkCliente);
   app.post('/api/consultor/indicacao', r.rotaIndicacao);
+  app.post('/api/consultor/indicacao-rascunho', r.rotaRascunho);
   app.get('/api/consultor/video-arquivo', r.rotaVideoArquivo);
   return r;
 }

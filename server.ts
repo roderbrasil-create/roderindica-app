@@ -4888,6 +4888,49 @@ Por favor, gere e ordene tudo de forma que faça total sentido real de mercado p
       return { contentType: String(meta?.contentType || ''), tamanho: Number(meta?.size || 0), stream: file.createReadStream() };
     },
     enviarEmail: (to, subject, html) => sendAutomaticEmail(to, subject, html),
+    salvarAnexo: async (caminho, bytes, mime) => {
+      const bucketNome = config.storageBucket || `${config.projectId}.appspot.com`;
+      const token = crypto.randomUUID();
+      await getStorage(adminApp).bucket(bucketNome).file(caminho).save(bytes, {
+        contentType: mime, resumable: false,
+        metadata: { metadata: { firebaseStorageDownloadTokens: token } },
+      });
+      return `https://firebasestorage.googleapis.com/v0/b/${bucketNome}/o/${encodeURIComponent(caminho)}?alt=media&token=${token}`;
+    },
+    // Lê texto, áudio, print ou PDF e devolve os campos da indicação. O que não está escrito fica vazio: nunca inventa.
+    extrairIndicacao: async (texto, anexos) => {
+      const ai = getGenAI();
+      const instrucao = `Você ajuda a Roder Máquinas e Equipamentos (implementos florestais) a montar uma INDICAÇÃO de cliente a partir do que o indicador mandou (texto, áudio, print de conversa ou de contato, PDF).
+Extraia SOMENTE o que está escrito ou dito. Se uma informação não aparece, devolva vazio. NUNCA invente telefone, CNPJ, nome ou cidade.
+- cliente: nome do cliente, fazenda ou empresa.
+- telefone: telefone do cliente com DDD (não o do indicador).
+- cidade: cidade e estado (UF) do cliente, ex. "Sorriso - MT".
+- cnpj: CNPJ ou CPF do cliente, só se aparecer.
+- equipamentos: lista com o equipamento PRINCIPAL primeiro (ex.: "Cabeçote Multifuncional CMF 600", "Garra Traçadora GT 600X"), depois os itens junto dele (ex.: "Engate rápido hidráulico", "Link", "Ponteira", "Kit de instalação completo"). Só o nome e o modelo falados, sem códigos.
+- maquina: máquina base do cliente (marca e modelo, ex.: "XCMG 180"), se citada.
+- observacao: o resto que ajuda o vendedor (o que o cliente pediu, prazo, condição, detalhes da operação), em texto curto e corrido. Não repita os campos acima.`;
+      const partes: any[] = [{ text: instrucao }];
+      if (texto) partes.push({ text: `Mensagem do indicador:\n${texto}` });
+      for (const a of anexos) partes.push({ inlineData: { data: a.base64, mimeType: a.mime } });
+      const resposta = await generateContentWithRetry(ai, {
+        defaultModel: "gemini-3.5-flash",
+        contents: partes,
+        config: {
+          responseMimeType: "application/json",
+          temperature: 0,
+          responseSchema: {
+            type: Type.OBJECT,
+            properties: {
+              cliente: { type: Type.STRING }, telefone: { type: Type.STRING }, cidade: { type: Type.STRING },
+              cnpj: { type: Type.STRING }, maquina: { type: Type.STRING }, observacao: { type: Type.STRING },
+              equipamentos: { type: Type.ARRAY, items: { type: Type.STRING } },
+            },
+            required: ["cliente", "telefone", "cidade", "cnpj", "maquina", "observacao", "equipamentos"],
+          },
+        },
+      } as any);
+      return JSON.parse(String((resposta as any)?.text || '{}'));
+    },
   });
 
   app.post("/api/orcamento/registrar-link", async (req, res) => {

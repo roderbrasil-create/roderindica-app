@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { getGTProductivityData } from '../../lib/produtividadeGt';
-import { Sparkles, MessageSquare, X, Minus, Send, Calculator, Wrench, HelpCircle, AlertTriangle, Play, RefreshCw, Trash2, ChevronLeft, ChevronRight, CheckCircle, Package, Layers, Tractor, FileText, Mic, Square, Loader2, Brain, BookOpen, ExternalLink, Share2, Video, Phone, QrCode, Bot, User, Briefcase, ChevronDown, EllipsisVertical, RotateCcw, Menu, Search, UserPlus, Eye, EyeOff } from 'lucide-react';
+import { Sparkles, MessageSquare, X, Minus, Send, Calculator, Wrench, HelpCircle, AlertTriangle, Play, RefreshCw, Trash2, ChevronLeft, ChevronRight, CheckCircle, Package, Layers, Tractor, FileText, Mic, Square, Loader2, Brain, BookOpen, ExternalLink, Share2, Video, Phone, QrCode, Bot, User, Briefcase, ChevronDown, EllipsisVertical, RotateCcw, Menu, Search, UserPlus, Eye, EyeOff, Paperclip } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { cn, getApiBaseUrl } from '../../lib/utils';
@@ -354,14 +354,14 @@ interface Message {
 // ---- Indicação pela conversa: roteiro fixo, sem passar pela IA ----
 interface OpcaoIndicar { rotulo: string; valor: string; destaque?: boolean }
 interface EquipIndicar { nome: string; pid?: string; mid?: string }
-interface ResumoIndicar { equipamento: string; cliente: string; telefone: string; cidade: string; cnpj: string }
+interface ResumoIndicar { equipamento: string; cliente: string; telefone: string; cidade: string; cnpj: string; extras?: string[]; maquina?: string; observacao?: string; anexos?: number }
 interface PassoIndicar {
   opcoes?: OpcaoIndicar[];
   resumo?: ResumoIndicar;
   ok?: boolean;
   whats?: string;
 }
-type EtapaIndicar = 'equip_confirma' | 'equip_lista' | 'equip_modelo' | 'modo' | 'nome' | 'telefone' | 'cidade' | 'cnpj' | 'resumo' | 'corrigir' | 'enviando';
+type EtapaIndicar = 'livre' | 'midia' | 'maquina' | 'maquina_modelo' | 'suporte' | 'equip_confirma' | 'equip_lista' | 'equip_modelo' | 'modo' | 'nome' | 'telefone' | 'cidade' | 'cnpj' | 'resumo' | 'corrigir' | 'enviando';
 interface FluxoIndicar {
   etapa: EtapaIndicar;
   equip?: EquipIndicar;
@@ -373,6 +373,31 @@ interface FluxoIndicar {
   cidade?: string;
   cnpj?: string;
   voltarResumo?: boolean;
+  // "Mandar tudo de uma vez": itens junto do principal (kit, ponteira, link, engate), máquina e observação lidos pela IA
+  extras?: string[];
+  maquina?: string;
+  observacao?: string;
+  perguntouMidia?: boolean;
+  qtdAnexos?: number;
+  // passos já perguntados (para não repetir ao voltar do resumo)
+  maquinaPerg?: boolean;
+  suportePerg?: boolean;
+  cnpjPerg?: boolean;
+  tipoMaquina?: string;
+}
+// Equipamentos que trabalham pendurados em ponteira ou link (garra, traçadora, cabeçote multifuncional)
+const usaPonteiraOuLink = (nome = '') => /garra|tra[cç]adora|multifuncional|\bcmf\b|\bgt ?\d|\br ?\d{3}/i.test(nome);
+
+// Anexo da indicação: lido no navegador e mandado em base64 (foto, print, vídeo, PDF ou áudio, até 30 MB cada)
+const ANEXO_MAX_BYTES_IND = 30 * 1024 * 1024;
+const ANEXOS_MAX_IND = 8;
+function arquivoParaBase64(arq: File): Promise<string> {
+  return new Promise((ok, erro) => {
+    const leitor = new FileReader();
+    leitor.onload = () => ok(String(leitor.result || '').replace(/^data:[^,]*,/, ''));
+    leitor.onerror = () => erro(new Error('Não consegui ler o arquivo.'));
+    leitor.readAsDataURL(arq);
+  });
 }
 
 // Parceiro que abriu pelo link pessoal (gravado por PublicConsultant)
@@ -2620,6 +2645,52 @@ export default function EngineerHelper({ isFullPage = false }: { isFullPage?: bo
   // INDICAÇÃO PELA CONVERSA. Roteiro fixo, decidido aqui (nunca pela IA): equipamento, como
   // prefere (dados ou link para o cliente), dados do cliente, conferência e envio.
   // ---------------------------------------------------------------------------------------
+  // Arquivos da indicação: os que acabei de escolher (ainda não mandados) e os já aceitos nesta indicação
+  const [anexosPend, setAnexosPend] = useState<File[]>([]);
+  const anexosIndRef = useRef<File[]>([]);
+  const campoAnexoRef = useRef<HTMLInputElement | null>(null);
+  const escolherArquivosInd = (lista: FileList | null) => {
+    const novos = Array.from(lista || []);
+    if (!novos.length) return;
+    const grandes = novos.filter(a => a.size > ANEXO_MAX_BYTES_IND);
+    const ok = novos.filter(a => a.size <= ANEXO_MAX_BYTES_IND);
+    const cabem = Math.max(0, ANEXOS_MAX_IND - anexosIndRef.current.length - anexosPend.length);
+    if (grandes.length) falaInd(`${grandes.length === 1 ? 'Um arquivo passa' : 'Alguns arquivos passam'} de 30 MB e não foi anexado. Mande um vídeo mais curto ou comprima.`);
+    if (ok.length > cabem) falaInd(`Cabem no máximo ${ANEXOS_MAX_IND} arquivos por indicação.`);
+    const aceitos = ok.slice(0, cabem);
+    if (!aceitos.length) return;
+    setAnexosPend(prev => [...prev, ...aceitos]);
+    // escolheu arquivo sem ter começado a indicar: abre o "mandar tudo de uma vez"
+    if (!fluxoInd && podeIndicar) { usuarioInd(`📎 ${aceitos.length} arquivo${aceitos.length > 1 ? 's' : ''}`); iniciarLivreInd(); }
+  };
+  // passa os arquivos escolhidos (chips) para a lista da indicação
+  const juntarPendInd = () => {
+    if (!anexosPend.length) return;
+    anexosIndRef.current = [...anexosIndRef.current, ...anexosPend].slice(0, ANEXOS_MAX_IND);
+    setAnexosPend([]);
+  };
+  const emPassoDeAnexo =!!fluxoInd && (fluxoInd.etapa === 'livre' || fluxoInd.etapa === 'midia');
+  const clipeInd = podeIndicar ? (
+    <>
+      <input ref={campoAnexoRef} type="file" multiple accept="image/*,video/*,audio/*,application/pdf" className="hidden"
+        onChange={(e) => { escolherArquivosInd(e.target.files); e.target.value = ''; }} />
+      <button type="button" onClick={() => campoAnexoRef.current?.click()} disabled={loading} title="Anexar foto, vídeo, print ou PDF" aria-label="Anexar foto, vídeo, print ou PDF"
+        className="h-11 w-11 shrink-0 p-0 rounded-full bg-[#F1F2F4] text-[#1B1E22] flex items-center justify-center active:scale-95 transition disabled:opacity-50">
+        <Paperclip className="h-5 w-5" />
+      </button>
+    </>
+  ) : null;
+  const chipsAnexosInd = anexosPend.length > 0 ? (
+    <div className="flex flex-wrap gap-1.5 px-1 pb-1.5">
+      {anexosPend.map((a, i) => (
+        <span key={`${a.name}-${i}`} className="inline-flex items-center gap-1 max-w-[200px] rounded-full bg-[#FFF4C2] border border-[#E8D27A] pl-2.5 pr-1 py-1 text-[12.5px] font-bold text-[#1B1E22]">
+          <span className="truncate">{a.name}</span>
+          <button type="button" aria-label={`Tirar ${a.name}`} onClick={() => setAnexosPend(prev => prev.filter((_, j) => j !== i))} className="h-5 w-5 rounded-full bg-white/70 flex items-center justify-center"><X className="h-3 w-3" /></button>
+        </span>
+      ))}
+    </div>
+  ) : null;
+
   const CANCELAR_IND: OpcaoIndicar = { rotulo: 'Cancelar indicação', valor: 'cancelar' };
   const novoIdInd = () => `ind-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
   const falaInd = (content: string, passo: PassoIndicar = {}) =>
@@ -2662,7 +2733,7 @@ export default function EngineerHelper({ isFullPage = false }: { isFullPage?: bo
     });
   };
   const perguntaDado: Record<'nome' | 'telefone' | 'cidade' | 'cnpj', [string, OpcaoIndicar[]]> = {
-    nome: ['Qual o **nome do cliente** ou da fazenda?', [CANCELAR_IND]],
+    nome: ['Qual o **nome do cliente** ou da empresa/fazenda?', [CANCELAR_IND]],
     telefone: ['**Telefone** (WhatsApp) do cliente, com DDD?', [CANCELAR_IND]],
     cidade: ['**Cidade** e estado do cliente? (ex.: Sorriso MT)', [CANCELAR_IND]],
     cnpj: ['**CNPJ** do cliente, se souber.', [{ rotulo: 'Pular', valor: 'pular' }, CANCELAR_IND]],
@@ -2673,7 +2744,8 @@ export default function EngineerHelper({ isFullPage = false }: { isFullPage?: bo
     falaInd(aviso ? `${aviso}\n\n${texto}` : texto, { opcoes });
   };
   const mostrarResumo = (fluxo: FluxoIndicar) => {
-    setFluxoInd({ ...fluxo, etapa: 'resumo', voltarResumo: true });
+    const qtd = anexosIndRef.current.length;
+    setFluxoInd({ ...fluxo, etapa: 'resumo', voltarResumo: true, perguntouMidia: true, qtdAnexos: qtd });
     falaInd('Tudo certo? Confira antes de enviar.', {
       resumo: {
         equipamento: fluxo.equip?.nome || '',
@@ -2681,19 +2753,110 @@ export default function EngineerHelper({ isFullPage = false }: { isFullPage?: bo
         telefone: fluxo.telefone || '',
         cidade: fluxo.cidade || '',
         cnpj: fluxo.cnpj || '',
+        extras: fluxo.extras || [],
+        maquina: fluxo.maquina || '',
+        observacao: fluxo.observacao || '',
+        anexos: qtd,
       },
     });
+  };
+
+  // Depois de cada resposta: pede o que ainda falta (equipamento, cliente, telefone, cidade),
+  // pergunta uma vez pela foto/vídeo da máquina e só então mostra o resumo.
+  // Ordem: nome, telefone, equipamento, máquina do cliente, ponteira/link, cidade, CNPJ, foto/observação, resumo.
+  // Cada passo só é perguntado se ainda falta, então vale para o passo a passo e para o "tudo de uma vez".
+  const avancarInd = (f0: FluxoIndicar) => {
+    const f: FluxoIndicar = { ...f0, modo: 'dados' };
+    if (!f.cliente) { perguntarDado('nome', f); return; }
+    if (!f.telefone) { perguntarDado('telefone', f); return; }
+    if (!f.equip) { perguntarListaEquip(f, 'Qual é o equipamento?'); return; }
+    if (!f.maquina && !f.maquinaPerg) { perguntarMaquinaInd(f); return; }
+    if (!f.suportePerg && usaPonteiraOuLink(f.equip.nome) && !(f.extras || []).some(x => /ponteira|link/i.test(x))) { perguntarSuporteInd(f); return; }
+    if (!f.cidade) { perguntarDado('cidade', f); return; }
+    if (!f.cnpjPerg && !f.cnpj) { perguntarDado('cnpj', f); return; }
+    if (!f.perguntouMidia) { pedirMidiaInd(f); return; }
+    mostrarResumo(f);
+  };
+  const perguntarMaquinaInd = (f: FluxoIndicar) => {
+    setFluxoInd({ ...f, etapa: 'maquina', maquinaPerg: true });
+    falaInd('Qual é a **máquina do cliente**?', {
+      opcoes: [
+        { rotulo: 'Escavadeira', valor: 'mq:Escavadeira' }, { rotulo: 'Pá carregadeira', valor: 'mq:Pá carregadeira' },
+        { rotulo: 'Trator', valor: 'mq:Trator' }, { rotulo: 'Outra', valor: 'mq:Outra' },
+        { rotulo: 'Não sei', valor: 'mq:nao' }, CANCELAR_IND,
+      ],
+    });
+  };
+  const perguntarSuporteInd = (f: FluxoIndicar) => {
+    setFluxoInd({ ...f, etapa: 'suporte', suportePerg: true });
+    falaInd('O equipamento vai com **ponteira** ou **link**?', {
+      opcoes: [{ rotulo: 'Ponteira', valor: 'sp:Ponteira' }, { rotulo: 'Link', valor: 'sp:Link' }, { rotulo: 'Não sei', valor: 'sp:nao' }, CANCELAR_IND],
+    });
+  };
+  const pedirMidiaInd = (f: FluxoIndicar) => {
+    const n = anexosIndRef.current.length;
+    setFluxoInd({ ...f, etapa: 'midia', perguntouMidia: true, voltarResumo: true });
+    falaInd(`Tem foto, vídeo ou ficha da máquina do cliente para anexar? Toque no clipe 📎, escolha e envie.${n ? ` Já tenho ${n} arquivo${n > 1 ? 's' : ''} anexado${n > 1 ? 's' : ''}.` : ''}`, {
+      opcoes: [{ rotulo: n ? 'Pronto, ver resumo' : 'Não tenho, ver resumo', valor: 'seguir', destaque: true }, CANCELAR_IND],
+    });
+  };
+
+  // "Mandar tudo de uma vez": a pessoa escreve, grava ou manda o print e a IA separa os campos
+  const iniciarLivreInd = () => {
+    setFluxoInd({ etapa: 'livre' });
+    falaInd('Pode mandar tudo de uma vez: escreva ou grave um áudio com o cliente, telefone, cidade, equipamento e o que ele precisa, ou envie o print do pedido (📎). Eu separo e você confere.', {
+      opcoes: [{ rotulo: 'Prefiro passo a passo', valor: 'passo' }, CANCELAR_IND],
+    });
+  };
+  const lerIndicacaoLivre = async (texto: string, arquivos: File[], f: FluxoIndicar) => {
+    setLoading(true);
+    try {
+      // só foto, PDF e áudio vão para a leitura; vídeo segue só como anexo da indicação
+      const paraLer = arquivos.filter(a => !a.type.startsWith('video/'));
+      const anexos = await Promise.all(paraLer.map(async a => ({ nome: a.name, mime: a.type || 'application/octet-stream', base64: await arquivoParaBase64(a) })));
+      const r = await fetch(`${getApiBaseUrl()}/api/consultor/indicacao-rascunho`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ p: parceiroViaLink?.token || undefined, texto, anexos }),
+      });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok || !j.ok) throw new Error(j.error || 'Não consegui ler. Tente de novo ou use o passo a passo.');
+      const lista: string[] = Array.isArray(j.equipamentos) ? j.equipamentos : [];
+      const principal = lista[0] || '';
+      const achado = principal ? detectEquipmentInMessage(principal)[0] : undefined;
+      const g: FluxoIndicar = {
+        ...f, etapa: 'livre', modo: 'dados',
+        equip: achado ? nomeEquip(achado.prod, achado.model) : (principal ? { nome: principal } : f.equip),
+        extras: lista.slice(1),
+        cliente: j.cliente || f.cliente, telefone: j.telefone || f.telefone, cidade: j.cidade || f.cidade, cnpj: j.cnpj || f.cnpj,
+        maquina: j.maquina || f.maquina, observacao: j.observacao || f.observacao,
+      };
+      const faltam = [!g.equip && 'equipamento', !g.cliente && 'nome do cliente', !g.telefone && 'telefone', !g.cidade && 'cidade e estado'].filter(Boolean);
+      falaInd(faltam.length ? `Li o que você mandou. Ainda preciso de: ${faltam.join(', ')}.` : 'Li o que você mandou.');
+      avancarInd(g);
+    } catch (e: any) {
+      setFluxoInd(f);
+      falaInd(e?.message || 'Não consegui ler. Tente de novo ou use o passo a passo.', {
+        opcoes: [{ rotulo: 'Prefiro passo a passo', valor: 'passo' }, CANCELAR_IND],
+      });
+    } finally {
+      setLoading(false);
+    }
   };
 
   // Equipamento definido: segue para "como prefere" (ou volta ao resumo, ou já gera o link)
   const equipEscolhido = (equip: EquipIndicar, fluxo: FluxoIndicar) => {
     const f: FluxoIndicar = { ...fluxo, equip, candidato: undefined, familia: undefined };
     if (f.modo === 'link') { gerarLinkClienteInd(f); return; }
-    if (f.voltarResumo) { mostrarResumo(f); return; }
-    setFluxoInd({ ...f, etapa: 'modo' });
-    falaInd('Ótimo. Como prefere?', {
+    avancarInd(f);
+  };
+
+  // Começo padrão: pergunta o nome do cliente, com atalhos para "tudo de uma vez" e para o link
+  const iniciarPassoAPasso = (f: FluxoIndicar) => {
+    setFluxoInd({ ...f, etapa: 'nome', modo: 'dados' });
+    falaInd('Vamos lá! Qual o **nome do cliente** ou da fazenda?', {
       opcoes: [
-        { rotulo: 'Eu passo os dados do cliente', valor: 'dados', destaque: true },
+        { rotulo: 'Mandar tudo de uma vez (texto, áudio ou print)', valor: 'livre' },
         { rotulo: 'Mandar um link para o cliente preencher', valor: 'link' },
         CANCELAR_IND,
       ],
@@ -2728,7 +2891,9 @@ export default function EngineerHelper({ isFullPage = false }: { isFullPage?: bo
     }
     if (familia && (familia.models || []).length > 1) { perguntarModelo(familia, inicio); return; }
     if (familia) { equipEscolhido(nomeEquip(familia, (familia.models || [])[0]), inicio); return; }
-    perguntarListaEquip(inicio, 'Vamos indicar! Qual equipamento?');
+    // pediu a indicação já contando tudo (nome, telefone, equipamento...): lê direto
+    if (texto.length >= 40 && (texto.replace(/\D/g, '').length >= 8)) { setFluxoInd({ etapa: 'livre' }); lerIndicacaoLivre(texto, anexosPend, { etapa: 'livre' }); return; }
+    iniciarPassoAPasso(inicio);
   };
 
   const cancelarInd = () => {
@@ -2770,6 +2935,7 @@ export default function EngineerHelper({ isFullPage = false }: { isFullPage?: bo
     setFluxoInd({ ...f, etapa: 'enviando' });
     setLoading(true);
     try {
+      const anexos = await Promise.all(anexosIndRef.current.map(async a => ({ nome: a.name, mime: a.type || 'application/octet-stream', base64: await arquivoParaBase64(a) })));
       const r = await fetch(`${getApiBaseUrl()}/api/consultor/indicacao`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -2780,10 +2946,16 @@ export default function EngineerHelper({ isFullPage = false }: { isFullPage?: bo
           telefone: f.telefone,
           cidade: f.cidade,
           cnpj: f.cnpj || '',
+          equipamentos_extras: f.extras || [],
+          maquina: f.maquina || '',
+          observacao: f.observacao || '',
+          anexos,
         }),
       });
       const j = await r.json().catch(() => ({}));
       if (!r.ok || !j.ok) throw new Error(j.error || 'Não consegui enviar a indicação.');
+      anexosIndRef.current = [];
+      setAnexosPend([]);
       setFluxoInd(null);
       falaInd(`A equipe Roder vai entrar em contato com ${f.cliente}. Ela fica no seu nome.`, { ok: true });
       falaInd('Quer indicar outro equipamento ou tirar alguma dúvida?', {
@@ -2856,35 +3028,71 @@ export default function EngineerHelper({ isFullPage = false }: { isFullPage?: bo
         const modo = valor === 'link' || (!valor && /link/i.test(t)) ? 'link'
           : valor === 'dados' || (!valor && /dados|eu passo/i.test(t)) ? 'dados' : null;
         if (modo === 'link') { gerarLinkClienteInd({ ...f, modo: 'link' }); return; }
-        if (modo === 'dados') { perguntarDado('nome', { ...f, modo: 'dados' }); return; }
+        if (modo === 'dados') { avancarInd({ ...f, modo: 'dados' }); return; }
         equipEscolhido(f.equip!, f);
         return;
       }
+      case 'livre': {
+        if (valor === 'passo') { iniciarPassoAPasso({ etapa: 'nome' }); return; }
+        // texto e/ou arquivos (print, foto, PDF, áudio): a IA separa os campos
+        juntarPendInd();
+        const textoLivre = /^📎 \d+ arquivos?$/.test(t) ? '' : t;
+        if (!textoLivre && anexosIndRef.current.length === 0) { iniciarLivreInd(); return; }
+        lerIndicacaoLivre(textoLivre, anexosIndRef.current, { ...f });
+        return;
+      }
+      case 'maquina': {
+        if (valor === 'mq:nao' || (!valor && /^(n[aã]o sei|n[aã]o)\b/i.test(t))) { avancarInd({ ...f, maquinaPerg: true }); return; }
+        const tipo = valor?.startsWith('mq:') ? valor.slice(3) : t.slice(0, 80);
+        if (tipo === 'Outra') { setFluxoInd({ ...f, etapa: 'maquina', maquinaPerg: true }); falaInd('Qual é a máquina? (ex.: retroescavadeira, trator)'); return; }
+        setFluxoInd({ ...f, etapa: 'maquina_modelo', maquinaPerg: true, tipoMaquina: tipo });
+        falaInd(`Qual a **marca e o modelo** da ${tipo.toLowerCase()}? Se não souber, toque em Não sei.`, { opcoes: [{ rotulo: 'Não sei', valor: 'mm:nao' }, CANCELAR_IND] });
+        return;
+      }
+      case 'maquina_modelo': {
+        const tipo = f.tipoMaquina || '';
+        const sabe = !(valor === 'mm:nao' || /^(n[aã]o sei|n[aã]o)\b/i.test(t));
+        avancarInd({ ...f, maquina: (sabe ? `${tipo} ${t}` : tipo).trim().slice(0, 160), tipoMaquina: undefined });
+        return;
+      }
+      case 'suporte': {
+        const sp = valor?.startsWith('sp:') ? valor.slice(3) : /ponteira/i.test(t) ? 'Ponteira' : /link/i.test(t) ? 'Link' : /n[aã]o sei/i.test(t) ? 'nao' : '';
+        if (!sp) { perguntarSuporteInd({ ...f, suportePerg: false }); return; }
+        avancarInd({ ...f, extras: sp === 'nao' ? f.extras : [...(f.extras || []), `Com ${sp.toLowerCase()}`] });
+        return;
+      }
+      case 'midia': {
+        juntarPendInd();
+        if (valor === 'seguir' || /^(seguir|n[aã]o tenho|pronto|n[aã]o|ok)\b/i.test(t)) { mostrarResumo(f); return; }
+        // texto vira observação (o rótulo "📎 N arquivos" só confirma que os anexos entraram)
+        const obs = /^📎/.test(t) ? f.observacao : [f.observacao, t].filter(Boolean).join(' | ').slice(0, 1500);
+        pedirMidiaInd({ ...f, observacao: obs });
+        return;
+      }
       case 'nome': {
+        if (valor === 'livre') { iniciarLivreInd(); return; }
+        if (valor === 'link') { gerarLinkClienteInd({ ...f, modo: 'link' }); return; }
         if (t.length < 2) { perguntarDado('nome', f, 'Preciso do nome do cliente ou da fazenda.'); return; }
-        const g = { ...f, cliente: t.slice(0, 120) };
-        if (f.voltarResumo) mostrarResumo(g); else perguntarDado('telefone', g);
+        avancarInd({ ...f, cliente: t.slice(0, 120) });
         return;
       }
       case 'telefone': {
         const tel = validarTelefoneBR(t);
         if (!tel.ok) { perguntarDado('telefone', f, 'Esse telefone não parece válido. Escreva com DDD, ex.: (66) 99999-1234.'); return; }
-        const g = { ...f, telefone: tel.formatado };
-        if (f.voltarResumo) mostrarResumo(g); else perguntarDado('cidade', g);
+        avancarInd({ ...f, telefone: tel.formatado });
         return;
       }
       case 'cidade': {
         const local = lerCidadeUf(t);
         if (!local) { perguntarDado('cidade', f, 'Não entendi o estado. Escreva a cidade e a sigla do estado.'); return; }
-        const g = { ...f, cidade: `${local.cidade}, ${local.uf}` };
-        if (f.voltarResumo) mostrarResumo(g); else perguntarDado('cnpj', g);
+        avancarInd({ ...f, cidade: `${local.cidade}, ${local.uf}` });
         return;
       }
       case 'cnpj': {
-        if (valor === 'pular' || (!valor && /^(pular|pula|n[aã]o sei|n[aã]o tenho|sem cnpj|n[aã]o)\b/i.test(t))) { mostrarResumo({ ...f, cnpj: '' }); return; }
+        if (valor === 'pular' || (!valor && /^(pular|pula|n[aã]o sei|n[aã]o tenho|sem cnpj|n[aã]o)\b/i.test(t))) { avancarInd({ ...f, cnpj: '', cnpjPerg: true }); return; }
         const c = validarCnpj(t);
         if (!c.ok) { perguntarDado('cnpj', f, 'Esse CNPJ não confere. Confira os números ou toque em Pular.'); return; }
-        mostrarResumo({ ...f, cnpj: c.formatado });
+        avancarInd({ ...f, cnpj: c.formatado, cnpjPerg: true });
         return;
       }
       case 'resumo': {
@@ -2895,7 +3103,8 @@ export default function EngineerHelper({ isFullPage = false }: { isFullPage?: bo
             opcoes: [
               { rotulo: 'Equipamento', valor: 'c:equip' }, { rotulo: 'Cliente', valor: 'c:nome' },
               { rotulo: 'Telefone', valor: 'c:telefone' }, { rotulo: 'Cidade', valor: 'c:cidade' },
-              { rotulo: 'CNPJ', valor: 'c:cnpj' }, CANCELAR_IND,
+              { rotulo: 'CNPJ', valor: 'c:cnpj' }, { rotulo: 'Máquina do cliente', valor: 'c:maquina' },
+              { rotulo: 'Observação e anexos', valor: 'c:obs' }, CANCELAR_IND,
             ],
           });
           return;
@@ -2904,7 +3113,9 @@ export default function EngineerHelper({ isFullPage = false }: { isFullPage?: bo
         return;
       }
       case 'corrigir': {
-        const alvo = valor?.slice(2) || (/equip/i.test(t) ? 'equip' : /tel/i.test(t) ? 'telefone' : /cidade|estado/i.test(t) ? 'cidade' : /cnpj/i.test(t) ? 'cnpj' : /cliente|nome|fazenda/i.test(t) ? 'nome' : '');
+        const alvo = valor?.slice(2) || (/equip/i.test(t) ? 'equip' : /tel/i.test(t) ? 'telefone' : /cidade|estado/i.test(t) ? 'cidade' : /cnpj/i.test(t) ? 'cnpj' : /m[aá]quina/i.test(t) ? 'maquina' : /obs|foto|anexo/i.test(t) ? 'obs' : /cliente|nome|fazenda/i.test(t) ? 'nome' : '');
+        if (alvo === 'maquina') { perguntarMaquinaInd({ ...f, maquina: '' }); return; }
+        if (alvo === 'obs') { pedirMidiaInd(f); return; }
         if (alvo === 'equip') { perguntarListaEquip(f); return; }
         if (alvo === 'nome' || alvo === 'telefone' || alvo === 'cidade' || alvo === 'cnpj') { perguntarDado(alvo, f); return; }
         mostrarResumo(f);
@@ -2969,7 +3180,11 @@ export default function EngineerHelper({ isFullPage = false }: { isFullPage?: bo
   };
 
   const handleSend = async (textToSend?: string) => {
-    const queryText = (textToSend || inputValue).trim();
+    let queryText = (textToSend || inputValue).trim();
+    // Indicação: o print/foto sozinho já vale como resposta quando se manda tudo de uma vez ou na etapa de anexos
+    if (!queryText && anexosPend.length > 0 && fluxoInd && (fluxoInd.etapa === 'livre' || fluxoInd.etapa === 'midia')) {
+      queryText = `📎 ${anexosPend.length} arquivo${anexosPend.length > 1 ? 's' : ''}`;
+    }
     if (!queryText) return;
 
     if (!textToSend) {
@@ -4038,7 +4253,7 @@ Você poderia detalhar se esta produtividade é ideal e qual modelo Roder/FAE se
                               {passo.resumo && (
                                 <div className="rounded-[14px] border-2 border-[#F6C400] bg-white px-3.5 py-3">
                                   <p className="m-0 mb-1 text-[11px] font-extrabold uppercase tracking-[0.08em] text-[#7A5F00]">Confira a indicação</p>
-                                  {([['Equipamento', passo.resumo.equipamento], ['Cliente', passo.resumo.cliente], ['Telefone', passo.resumo.telefone], ['Cidade', passo.resumo.cidade], ['CNPJ', passo.resumo.cnpj || 'Não informado']] as const).map(([rot, val]) => (
+                                  {([['Equipamento', passo.resumo.equipamento], ...((passo.resumo.extras || []).length ? [['Junto com', (passo.resumo.extras || []).join(', ')]] : []), ['Cliente', passo.resumo.cliente], ['Telefone', passo.resumo.telefone], ['Cidade', passo.resumo.cidade], ['CNPJ', passo.resumo.cnpj || 'Não informado'], ['Máquina do cliente', passo.resumo.maquina || 'Não informada'], ...(passo.resumo.observacao ? [['Observação', passo.resumo.observacao]] : []), ['Anexos', passo.resumo.anexos ? `${passo.resumo.anexos} arquivo${passo.resumo.anexos > 1 ? 's' : ''}` : 'Nenhum']] as [string, string][]).map(([rot, val]) => (
                                     <div key={rot} className="flex items-start justify-between gap-3 py-1.5 border-b border-[#F1F2F4] last:border-b-0 text-[14px]">
                                       <span className="text-[#5E6672] shrink-0">{rot}</span>
                                       <b className="font-extrabold text-right break-words min-w-0 text-[#1B1E22]">{val}</b>
@@ -5218,6 +5433,7 @@ Você poderia me detalhar os requisitos de acoplamento no trator e o funcionamen
   </>);
   const blocoEntrada = (<>
             {/* Input Footer for standard Chat */}
+            {chipsAnexosInd && <div className="bg-slate-900 px-2 pt-2">{chipsAnexosInd}</div>}
             <div className="p-2 sm:p-2.5 bg-slate-900 border-t border-slate-800 flex gap-1.5 sm:gap-2 items-center">
               {isRecording ? (
                 <div className="flex-1 flex items-center justify-between bg-red-950/30 border border-red-500/30 rounded-lg px-2.5 py-1 text-xs text-red-200">
@@ -5274,6 +5490,8 @@ Você poderia me detalhar os requisitos de acoplamento no trator e o funcionamen
                 />
               )}
 
+              {!isRecording && !transcribing && clipeInd}
+
               {!isRecording && !transcribing && (
                 <Button
                   size="sm"
@@ -5293,7 +5511,7 @@ Você poderia me detalhar os requisitos de acoplamento no trator e o funcionamen
                   size="sm"
                   className="h-[38px] px-3 bg-primary hover:bg-primary/90 text-white font-bold flex items-center justify-center"
                   onClick={() => handleSend()}
-                  disabled={loading || !inputValue.trim()}
+                  disabled={loading || (!inputValue.trim() && !(emPassoDeAnexo && anexosPend.length > 0))}
                 >
                   <Send className="h-4.5 w-4.5" />
                 </Button>
@@ -6345,6 +6563,8 @@ Você poderia me detalhar os requisitos de acoplamento no trator e o funcionamen
                       <Loader2 className="h-4 w-4 animate-spin" /> Transcrevendo...
                     </div>
                   ) : (
+                    <>
+                    {chipsAnexosInd}
                     <div className="flex items-end gap-1.5 rounded-[24px] border border-[#DADDE1] bg-white pl-4 pr-1.5 py-1.5 shadow-[0_1px_3px_rgba(0,0,0,0.06)] focus-within:border-[#1B1E22] transition-colors">
                       <textarea
                         ref={campoCelRef}
@@ -6364,13 +6584,15 @@ Você poderia me detalhar os requisitos de acoplamento no trator e o funcionamen
                         enterKeyHint={toqueCel ? 'enter' : 'send'}
                         className="ccel-campo flex-1 min-w-0 resize-none border-0 bg-transparent p-0 py-[11px] text-[16px] leading-[22px] font-medium text-[#1B1E22] placeholder-[#8A9097] outline-none shadow-none focus:ring-0"
                       />
+                      {clipeInd}
                       <button type="button" onClick={startRecording} disabled={loading} title="Gravar áudio" aria-label="Gravar áudio" className="h-11 w-11 shrink-0 p-0 rounded-full bg-[#F1F2F4] text-[#1B1E22] flex items-center justify-center active:scale-95 transition disabled:opacity-50">
                         <Mic className="h-5 w-5" />
                       </button>
-                      <button type="button" onClick={() => handleSend()} disabled={loading || !inputValue.trim()} title="Enviar" aria-label="Enviar" className="h-11 w-11 shrink-0 p-0 rounded-full bg-[#F6C400] text-[#1B1E22] flex items-center justify-center active:scale-95 transition disabled:opacity-45">
+                      <button type="button" onClick={() => handleSend()} disabled={loading || (!inputValue.trim() && !(emPassoDeAnexo && anexosPend.length > 0))} title="Enviar" aria-label="Enviar" className="h-11 w-11 shrink-0 p-0 rounded-full bg-[#F6C400] text-[#1B1E22] flex items-center justify-center active:scale-95 transition disabled:opacity-45">
                         <Send className="h-5 w-5" />
                       </button>
                     </div>
+                    </>
                   )}
                 </div>
               </>
