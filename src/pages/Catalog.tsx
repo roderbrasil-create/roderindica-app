@@ -1383,6 +1383,20 @@ export default function Catalog() {
           }).catch(err => console.warn('Não consegui atualizar a ficha do Feller Tesoura CFTA 60:', err));
         }
 
+        // 10/12/2026 (Jeferson): pressão de trabalho do CFTA 60 é de 220 a 300 bar; o diâmetro máximo de corte
+        // (600 mm) só é atingido com 300 bar. Vale UMA vez, só no modelo CFTA 60, e só troca a pressão.
+        if (fellerTesoura && (isAdmin || isManager) && !(fellerTesoura as any).cfta60_pressao_300_2026_12_10) {
+          const modelosPressao = (fellerTesoura.models || []).map((m: any) => {
+            const ehCfta60 = String(m?.id || '') === 'cfta-60' || /^cfta\s*-?\s*60$/i.test(String(m?.name || '').trim());
+            if (!ehCfta60) return m;
+            return { ...m, technical_specs: { ...(m.technical_specs || {}), pressao: '220-300 bar' } };
+          });
+          updateDoc(doc(db, 'products', fellerTesoura.id), {
+            models: modelosPressao,
+            cfta60_pressao_300_2026_12_10: true,
+          }).catch(err => console.warn('Não consegui atualizar a pressão do CFTA 60:', err));
+        }
+
         const destocadorBroca = data.find(p => p.name === 'Destocador Tipo Broca');
         if (!destocadorBroca && data.length > 0) {
           addDestocadorBroca();
@@ -1906,7 +1920,7 @@ export default function Catalog() {
               acumulador: 'SIM',
               carregadeira: '-',
               escavadeira: '22-25 Ton.',
-              pressao: '220-260 bar'
+              pressao: '220-300 bar'
             }
           }
         ]
