@@ -299,13 +299,22 @@ export function criarRotasConsultorParceiro(deps: DepsConsultorParceiro) {
 
   // Os mesmos e-mails do envio pelo app (src/services/emailService.ts): gestão e confirmação ao parceiro
   async function enviarEmails(dados: any, dono: { nome: string; email: string }) {
-    if (!deps.enviarEmail) return;
+    if (!deps.enviarEmail) return { ok: false, falhas: ['e-mail não configurado no servidor'], para: '' };
     const obrigatorios = ['gislene@roderbrasil.com.br', 'contato@roderbrasil.com.br', 'roderbrasil@gmail.com', 'luanacamargo@roderbrasil.com.br'];
     let config: any = {};
     try { const s = await db.collection('settings').doc('notifications').get(); config = s.exists ? (s.data() || {}) : {}; } catch { /* usa o padrão */ }
     const lista = String(Array.isArray(config.manager_emails) ? config.manager_emails.join(',') : (config.manager_emails || ''))
       .split(',').map((e: string) => e.trim()).filter(Boolean);
     for (const e of obrigatorios) if (!lista.map(x => x.toLowerCase()).includes(e)) lista.push(e);
+    // 11/12/2026: quem está na triagem (ex.: Monali, Luana) recebe sempre, sem depender de alguém lembrar de pôr o e-mail na lista.
+    try {
+      const tri = await db.collection('users').where('role', '==', 'triagem').get();
+      tri.docs.forEach((d: any) => {
+        const u: any = d.data() || {};
+        const e = String(u.email || '').trim().toLowerCase();
+        if (u.status === 'active' && e.includes('@') && !e.endsWith('@mobile.roder.com.br') && !lista.map(x => x.toLowerCase()).includes(e)) lista.push(e);
+      });
+    } catch (err) { console.warn('[INDICACAO] Não consegui ler a triagem para o e-mail:', (err as any)?.message || err); }
     const corte = dados.client_location.lastIndexOf(' - ');
     const cidade = corte >= 0 ? dados.client_location.slice(0, corte) : dados.client_location;
     const uf = corte >= 0 ? dados.client_location.slice(corte + 3) : '';
@@ -352,7 +361,10 @@ export function criarRotasConsultorParceiro(deps: DepsConsultorParceiro) {
         </div>`;
       envios.push(deps.enviarEmail(dono.email, `Confirmação de Recebimento: Sua indicação de ${dados.client_name}`, htmlParceiro));
     }
-    await Promise.allSettled(envios);
+    const res = await Promise.allSettled(envios);
+    const falhas = res.map((r, i) => r.status === 'rejected' ? `${i === 0 ? 'gestão' : 'parceiro'}: ${String((r as any).reason?.message || (r as any).reason || 'erro').slice(0, 160)}` : '').filter(Boolean);
+    if (falhas.length) console.error('[INDICACAO] E-mail NÃO enviado:', falhas.join(' | '), '| destinatários da gestão:', unicos);
+    return { ok: falhas.length === 0, falhas, para: unicos };
   }
 
   // POST /api/consultor/indicacao-rascunho  { p?, texto?, anexos?: [{nome, mime, base64}] }
@@ -528,7 +540,9 @@ export function criarRotasConsultorParceiro(deps: DepsConsultorParceiro) {
       // depois de responder: sino da gestão e e-mails (como o envio pelo app)
       (async () => {
         await avisarGestao('Nova Indicação Recebida', `${dono.nome || 'Parceiro'} enviou uma nova indicação para ${cliente} pela conversa do consultor.`).catch(() => {});
-        await enviarEmails(dados, dono).catch(() => {});
+        const envio = await enviarEmails(dados, dono).catch((err: any) => ({ ok: false, falhas: [String(err?.message || err).slice(0, 160)], para: '' }));
+        // fica gravado na indicação se o e-mail saiu ou não: antes a falha era silenciosa e ninguém descobria
+        try { await ref.update({ email_gestao_ok: !!envio?.ok, email_gestao_falhas: envio?.falhas || [], email_gestao_para: envio?.para || '', email_gestao_em: agora().toISOString() }); } catch { /* o resultado é só registro */ }
       })();
     } catch {
       if (!res.headersSent) res.status(500).json({ error: 'Não consegui enviar a indicação. Tente de novo.' });

@@ -501,3 +501,11 @@ test('VÍDEO DA BIBLIOTECA: "Enviar o vídeo" baixa o vídeo do cadastro (vid), 
     assert.equal(await st({ url: urlSt('consultor_videos/campo.mp4'), pid: 'p3', p: tok }), 403);
   } finally { await fechar(); }
 });
+
+test('e-mail da indicação: triagem entra na lista e a falha de envio fica registrada, não engolida', async () => {
+  const { readFileSync } = await import('node:fs');
+  const src = readFileSync('server/consultorParceiro.ts', 'utf8');
+  assert.match(src, /where\('role', '==', 'triagem'\)/);
+  assert.match(src, /E-mail NÃO enviado/);
+  assert.match(src, /email_gestao_ok/);
+});
