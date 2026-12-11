@@ -202,6 +202,23 @@ export function criarRotasConsultorParceiro(deps: DepsConsultorParceiro) {
     }
   }
 
+  // GET /api/consultor/parceiros  (admin e gerência logados): parceiros ativos, para indicar em nome de um deles
+  async function rotaParceiros(req: any, res: any) {
+    try {
+      const q = await quemChama(req);
+      if (!q || !GESTAO_LINK.includes(q.role)) return res.status(403).json({ error: 'Só a gestão comercial vê a lista de parceiros.' });
+      const snap = await db.collection('users').where('role', '==', PAPEL_DO_LINK).get();
+      const lista = snap.docs.map((d: any) => ({ uid: d.id, nome: String(d.data()?.name || ''), status: d.data()?.status }))
+        .filter((u: any) => u.status === 'active' && u.nome)
+        .sort((a: any, b: any) => a.nome.localeCompare(b.nome, 'pt-BR'))
+        .map(({ uid, nome }: any) => ({ uid, nome }));
+      res.setHeader?.('Cache-Control', 'no-store');
+      res.json({ ok: true, parceiros: lista });
+    } catch {
+      res.status(500).json({ error: 'Não consegui listar os parceiros.' });
+    }
+  }
+
   // GET /api/consultor/parceiro/:token  (público: só o nome)
   async function rotaResolver(req: any, res: any) {
     try {
@@ -379,10 +396,21 @@ export function criarRotasConsultorParceiro(deps: DepsConsultorParceiro) {
   async function rotaIndicacao(req: any, res: any) {
     try {
       if (passouLimite(`consind-ip:${ipDe(req)}`, LIMITE_IP_HORA, 60 * 60 * 1000)) return res.status(429).json({ error: 'Muitas indicações seguidas. Espere um pouco.' });
-      const dono = await donoDoPedido(req);
-      if ('erro' in dono) return res.status(dono.erro).json({ error: dono.msg });
-      if (passouLimite(`consind-h:${dono.uid}`, LIMITE_INDICACAO_HORA, 60 * 60 * 1000)) return res.status(429).json({ error: 'Muitas indicações seguidas. Espere um pouco.' });
+      const quem = await donoDoPedido(req);
+      if ('erro' in quem) return res.status(quem.erro).json({ error: quem.msg });
+      if (passouLimite(`consind-h:${quem.uid}`, LIMITE_INDICACAO_HORA, 60 * 60 * 1000)) return res.status(429).json({ error: 'Muitas indicações seguidas. Espere um pouco.' });
       const b = req.body || {};
+      // "Em nome de": só admin e gerência, logados, indicam por um parceiro cadastrado (parceiro não indica por outro)
+      let dono = quem;
+      const emNomeDe = String(b.em_nome_de || '').trim();
+      if (emNomeDe) {
+        if (quem.via !== 'login' || !GESTAO_LINK.includes(quem.role)) return res.status(403).json({ error: 'Só a gestão comercial indica em nome de um parceiro.' });
+        if (!/^[A-Za-z0-9_-]{1,128}$/.test(emNomeDe)) return res.status(400).json({ error: 'Parceiro inválido.' });
+        const pd = await db.collection('users').doc(emNomeDe).get();
+        const pu: any = pd.exists ? pd.data() : null;
+        if (!pu || pu.status !== 'active' || pu.role !== PAPEL_DO_LINK) return res.status(400).json({ error: 'Esse parceiro não está ativo.' });
+        dono = { uid: emNomeDe, nome: String(pu.name || ''), email: String(pu.email || '').toLowerCase(), role: PAPEL_DO_LINK, via: 'login' };
+      }
       const cliente = limpaTexto(b.cliente, 120);
       if (cliente.length < 2) return res.status(400).json({ error: 'Informe o nome do cliente ou da fazenda.' });
       const tel = validarTelefoneBR(String(b.telefone || ''));
@@ -458,9 +486,10 @@ export function criarRotasConsultorParceiro(deps: DepsConsultorParceiro) {
         internal_seller_uid: ehInterna ? dono.uid : null,
         internal_seller_name: ehInterna ? dono.nome : null,
         internal_seller_email: ehInterna ? dono.email : null,
-        created_by_uid: dono.uid,
-        created_by_name: dono.nome || null,
-        created_by_role: dono.role || null,
+        created_by_uid: quem.uid,
+        created_by_name: quem.nome || null,
+        created_by_role: quem.role || null,
+        registered_on_behalf_of_partner: quem.uid !== dono.uid,
         standard_seller_uid: regional?.uid || null,
         standard_seller_name: regional?.name || null,
         standard_seller_commission_rate: regional?.commission_rate || 2,
@@ -601,7 +630,7 @@ export function criarRotasConsultorParceiro(deps: DepsConsultorParceiro) {
     }
   }
 
-  return { rotaLink, rotaResolver, rotaLinkCliente, rotaIndicacao, rotaRascunho, rotaVideoArquivo, donoDoToken, linkDoUsuario };
+  return { rotaLink, rotaParceiros, rotaResolver, rotaLinkCliente, rotaIndicacao, rotaRascunho, rotaVideoArquivo, donoDoToken, linkDoUsuario };
 }
 
 export function registrarConsultorParceiro(app: any, deps: DepsConsultorParceiro) {
@@ -611,6 +640,7 @@ export function registrarConsultorParceiro(app: any, deps: DepsConsultorParceiro
   app.post('/api/consultor/link-cliente', r.rotaLinkCliente);
   app.post('/api/consultor/indicacao', r.rotaIndicacao);
   app.post('/api/consultor/indicacao-rascunho', r.rotaRascunho);
+  app.get('/api/consultor/parceiros', r.rotaParceiros);
   app.get('/api/consultor/video-arquivo', r.rotaVideoArquivo);
   return r;
 }

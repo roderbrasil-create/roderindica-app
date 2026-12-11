@@ -354,14 +354,14 @@ interface Message {
 // ---- Indicação pela conversa: roteiro fixo, sem passar pela IA ----
 interface OpcaoIndicar { rotulo: string; valor: string; destaque?: boolean }
 interface EquipIndicar { nome: string; pid?: string; mid?: string }
-interface ResumoIndicar { equipamento: string; cliente: string; telefone: string; cidade: string; cnpj: string; extras?: string[]; maquina?: string; observacao?: string; anexos?: number }
+interface ResumoIndicar { emNomeDe?: string; escopo?: string; equipamento: string; cliente: string; telefone: string; cidade: string; cnpj: string; extras?: string[]; maquina?: string; observacao?: string; anexos?: number }
 interface PassoIndicar {
   opcoes?: OpcaoIndicar[];
   resumo?: ResumoIndicar;
   ok?: boolean;
   whats?: string;
 }
-type EtapaIndicar = 'livre' | 'midia' | 'maquina' | 'maquina_modelo' | 'suporte' | 'equip_confirma' | 'equip_lista' | 'equip_modelo' | 'modo' | 'nome' | 'telefone' | 'cidade' | 'cnpj' | 'resumo' | 'corrigir' | 'enviando';
+type EtapaIndicar = 'parceiro' | 'escopo' | 'obs' | 'livre' | 'midia' | 'maquina' | 'maquina_modelo' | 'suporte' | 'equip_confirma' | 'equip_lista' | 'equip_modelo' | 'modo' | 'nome' | 'telefone' | 'cidade' | 'cnpj' | 'resumo' | 'corrigir' | 'enviando';
 interface FluxoIndicar {
   etapa: EtapaIndicar;
   equip?: EquipIndicar;
@@ -384,6 +384,12 @@ interface FluxoIndicar {
   suportePerg?: boolean;
   cnpjPerg?: boolean;
   tipoMaquina?: string;
+  // gestão indicando por um parceiro cadastrado
+  emNomeDe?: { uid: string; nome: string };
+  parceiroPerg?: boolean;
+  escopo?: string;
+  escopoPerg?: boolean;
+  obsPerg?: boolean;
 }
 // Equipamentos que trabalham pendurados em ponteira ou link (garra, traçadora, cabeçote multifuncional)
 const usaPonteiraOuLink = (nome = '') => /garra|tra[cç]adora|multifuncional|\bcmf\b|\bgt ?\d|\br ?\d{3}/i.test(nome);
@@ -2663,6 +2669,9 @@ export default function EngineerHelper({ isFullPage = false }: { isFullPage?: bo
     // escolheu arquivo sem ter começado a indicar: abre o "mandar tudo de uma vez"
     if (!fluxoInd && podeIndicar) { usuarioInd(`📎 ${aceitos.length} arquivo${aceitos.length > 1 ? 's' : ''}`); iniciarLivreInd(); }
   };
+  // só admin e gerência, logados, indicam em nome de um parceiro cadastrado
+  const ehGestaoInd = logado && !!profile && !isImpersonating && ['admin', 'manager'].includes(String(profile.role));
+  const parceirosRef = useRef<{ uid: string; nome: string }[]>([]);
   // passa os arquivos escolhidos (chips) para a lista da indicação
   const juntarPendInd = () => {
     if (!anexosPend.length) return;
@@ -2756,6 +2765,8 @@ export default function EngineerHelper({ isFullPage = false }: { isFullPage?: bo
         extras: fluxo.extras || [],
         maquina: fluxo.maquina || '',
         observacao: fluxo.observacao || '',
+        escopo: fluxo.escopo || '',
+        emNomeDe: fluxo.emNomeDe?.nome || '',
         anexos: qtd,
       },
     });
@@ -2767,15 +2778,45 @@ export default function EngineerHelper({ isFullPage = false }: { isFullPage?: bo
   // Cada passo só é perguntado se ainda falta, então vale para o passo a passo e para o "tudo de uma vez".
   const avancarInd = (f0: FluxoIndicar) => {
     const f: FluxoIndicar = { ...f0, modo: 'dados' };
+    if (ehGestaoInd && !f.parceiroPerg) { perguntarParceiroInd(f); return; }
     if (!f.cliente) { perguntarDado('nome', f); return; }
     if (!f.telefone) { perguntarDado('telefone', f); return; }
     if (!f.equip) { perguntarListaEquip(f, 'Qual é o equipamento?'); return; }
     if (!f.maquina && !f.maquinaPerg) { perguntarMaquinaInd(f); return; }
     if (!f.suportePerg && usaPonteiraOuLink(f.equip.nome) && !(f.extras || []).some(x => /ponteira|link/i.test(x))) { perguntarSuporteInd(f); return; }
+    if (!f.escopoPerg && !f.escopo) { perguntarEscopoInd(f); return; }
     if (!f.cidade) { perguntarDado('cidade', f); return; }
     if (!f.cnpjPerg && !f.cnpj) { perguntarDado('cnpj', f); return; }
     if (!f.perguntouMidia) { pedirMidiaInd(f); return; }
+    if (!f.obsPerg) { pedirObsInd(f); return; }
     mostrarResumo(f);
+  };
+  const perguntarParceiroInd = (f: FluxoIndicar) => {
+    setFluxoInd({ ...f, etapa: 'parceiro', parceiroPerg: true });
+    falaInd('A indicação é no **seu nome** ou **em nome de um parceiro** cadastrado?', {
+      opcoes: [{ rotulo: 'No meu nome', valor: 'pp:eu', destaque: true }, { rotulo: 'Em nome de um parceiro', valor: 'pp:lista' }, CANCELAR_IND],
+    });
+  };
+  const mostrarParceirosInd = (f: FluxoIndicar, lista: { uid: string; nome: string }[], aviso = 'Qual parceiro? Toque no nome ou escreva parte dele.') => {
+    setFluxoInd({ ...f, etapa: 'parceiro', parceiroPerg: true });
+    falaInd(aviso, { opcoes: [...lista.slice(0, 30).map(u => ({ rotulo: u.nome, valor: `pp:u:${u.uid}` })), { rotulo: 'No meu nome', valor: 'pp:eu' }, CANCELAR_IND] });
+  };
+  const perguntarEscopoInd = (f: FluxoIndicar) => {
+    setFluxoInd({ ...f, etapa: 'escopo', escopoPerg: true });
+    falaInd('O cliente quer **completo, com instalação da Roder**, ou só o equipamento?', {
+      opcoes: [
+        { rotulo: 'Completo: equipamento, kit hidráulico, instalação e frete Roder', valor: 'es:Completo: equipamento, kit hidráulico, instalação e frete Roder', destaque: true },
+        { rotulo: 'Equipamento + kit hidráulico (sem instalação)', valor: 'es:Equipamento + kit hidráulico, sem instalação' },
+        { rotulo: 'Somente o equipamento', valor: 'es:Somente o equipamento' },
+        { rotulo: 'Não sei', valor: 'es:nao' }, CANCELAR_IND,
+      ],
+    });
+  };
+  const pedirObsInd = (f: FluxoIndicar) => {
+    setFluxoInd({ ...f, etapa: 'obs', obsPerg: true });
+    falaInd('Agora escreva alguma **observação** importante para o vendedor fazer o orçamento (prazo, urgência, condição de pagamento, local de entrega, o que o cliente pediu...).', {
+      opcoes: [{ rotulo: f.observacao ? 'Está bom, ver resumo' : 'Sem observação, ver resumo', valor: 'obs:fim' }, CANCELAR_IND],
+    });
   };
   const perguntarMaquinaInd = (f: FluxoIndicar) => {
     setFluxoInd({ ...f, etapa: 'maquina', maquinaPerg: true });
@@ -2853,6 +2894,7 @@ export default function EngineerHelper({ isFullPage = false }: { isFullPage?: bo
 
   // Começo padrão: pergunta o nome do cliente, com atalhos para "tudo de uma vez" e para o link
   const iniciarPassoAPasso = (f: FluxoIndicar) => {
+    if (ehGestaoInd && !f.parceiroPerg) { perguntarParceiroInd(f); return; }
     setFluxoInd({ ...f, etapa: 'nome', modo: 'dados' });
     falaInd('Vamos lá! Qual o **nome do cliente** ou da fazenda?', {
       opcoes: [
@@ -2948,7 +2990,8 @@ export default function EngineerHelper({ isFullPage = false }: { isFullPage?: bo
           cnpj: f.cnpj || '',
           equipamentos_extras: f.extras || [],
           maquina: f.maquina || '',
-          observacao: f.observacao || '',
+          observacao: [f.escopo ? `Fornecimento: ${f.escopo}.` : '', f.observacao || ''].filter(Boolean).join(' ').slice(0, 2000),
+          em_nome_de: f.emNomeDe?.uid || undefined,
           anexos,
         }),
       });
@@ -2957,7 +3000,7 @@ export default function EngineerHelper({ isFullPage = false }: { isFullPage?: bo
       anexosIndRef.current = [];
       setAnexosPend([]);
       setFluxoInd(null);
-      falaInd(`A equipe Roder vai entrar em contato com ${f.cliente}. Ela fica no seu nome.`, { ok: true });
+      falaInd(`A equipe Roder vai entrar em contato com ${f.cliente}. Ela fica no nome de ${f.emNomeDe?.nome || 'você'}.`, { ok: true });
       falaInd('Quer indicar outro equipamento ou tirar alguma dúvida?', {
         opcoes: [{ rotulo: 'Indicar outro', valor: 'nova' }],
       });
@@ -3063,10 +3106,47 @@ export default function EngineerHelper({ isFullPage = false }: { isFullPage?: bo
       }
       case 'midia': {
         juntarPendInd();
-        if (valor === 'seguir' || /^(seguir|n[aã]o tenho|pronto|n[aã]o|ok)\b/i.test(t)) { mostrarResumo(f); return; }
+        if (valor === 'seguir' || /^(seguir|n[aã]o tenho|pronto|n[aã]o|ok)\b/i.test(t)) { avancarInd({ ...f, perguntouMidia: true }); return; }
         // texto vira observação (o rótulo "📎 N arquivos" só confirma que os anexos entraram)
         const obs = /^📎/.test(t) ? f.observacao : [f.observacao, t].filter(Boolean).join(' | ').slice(0, 1500);
         pedirMidiaInd({ ...f, observacao: obs });
+        return;
+      }
+      case 'obs': {
+        if (valor === 'obs:fim' || /^(sem observa[cç][aã]o|n[aã]o|nada|ok)\.?$/i.test(t)) { mostrarResumo({ ...f, obsPerg: true }); return; }
+        const obs = [f.observacao, t].filter(Boolean).join(' | ').slice(0, 1500);
+        mostrarResumo({ ...f, observacao: obs, obsPerg: true });
+        return;
+      }
+      case 'parceiro': {
+        if (valor === 'pp:eu') { const g = { ...f, emNomeDe: undefined, parceiroPerg: true }; if (g.equip || g.cliente) avancarInd(g); else iniciarPassoAPasso(g); return; }
+        const escolher = (u: { uid: string; nome: string }) => { const g = { ...f, emNomeDe: u, parceiroPerg: true }; if (g.equip || g.cliente) avancarInd(g); else iniciarPassoAPasso(g); };
+        if (valor?.startsWith('pp:u:')) { const u = parceirosRef.current.find(x => x.uid === valor.slice(5)); if (u) { escolher(u); return; } }
+        const buscar = async () => {
+          setLoading(true);
+          try {
+            if (!parceirosRef.current.length) {
+              const r = await fetch(`${getApiBaseUrl()}/api/consultor/parceiros`);
+              const j = await r.json().catch(() => ({}));
+              if (!r.ok || !j.ok) throw new Error(j.error || 'Não consegui listar os parceiros.');
+              parceirosRef.current = j.parceiros || [];
+            }
+            const termo = semAcentoInd(t);
+            const lista = valor === 'pp:lista' || !termo ? parceirosRef.current : parceirosRef.current.filter(u => semAcentoInd(u.nome).includes(termo));
+            if (!lista.length) { mostrarParceirosInd(f, parceirosRef.current, 'Não achei esse nome. Toque num parceiro da lista.'); return; }
+            if (lista.length === 1 && valor !== 'pp:lista') { escolher(lista[0]); return; }
+            mostrarParceirosInd(f, lista);
+          } catch (e: any) {
+            falaInd(e?.message || 'Não consegui listar os parceiros.', { opcoes: [{ rotulo: 'No meu nome', valor: 'pp:eu' }, CANCELAR_IND] });
+          } finally { setLoading(false); }
+        };
+        buscar();
+        return;
+      }
+      case 'escopo': {
+        const v = valor?.startsWith('es:') ? valor.slice(3) : /completo|instala/i.test(t) ? 'Completo: equipamento, kit hidráulico, instalação e frete Roder' : /kit/i.test(t) ? 'Equipamento + kit hidráulico, sem instalação' : /somente|s[oó] o equip/i.test(t) ? 'Somente o equipamento' : /n[aã]o sei/i.test(t) ? 'nao' : '';
+        if (!v) { perguntarEscopoInd({ ...f, escopoPerg: false }); return; }
+        avancarInd({ ...f, escopo: v === 'nao' ? '' : v, escopoPerg: true });
         return;
       }
       case 'nome': {
@@ -3104,7 +3184,7 @@ export default function EngineerHelper({ isFullPage = false }: { isFullPage?: bo
               { rotulo: 'Equipamento', valor: 'c:equip' }, { rotulo: 'Cliente', valor: 'c:nome' },
               { rotulo: 'Telefone', valor: 'c:telefone' }, { rotulo: 'Cidade', valor: 'c:cidade' },
               { rotulo: 'CNPJ', valor: 'c:cnpj' }, { rotulo: 'Máquina do cliente', valor: 'c:maquina' },
-              { rotulo: 'Observação e anexos', valor: 'c:obs' }, CANCELAR_IND,
+              { rotulo: 'Fornecimento', valor: 'c:escopo' }, { rotulo: 'Observação e anexos', valor: 'c:obs' }, CANCELAR_IND,
             ],
           });
           return;
@@ -3115,7 +3195,8 @@ export default function EngineerHelper({ isFullPage = false }: { isFullPage?: bo
       case 'corrigir': {
         const alvo = valor?.slice(2) || (/equip/i.test(t) ? 'equip' : /tel/i.test(t) ? 'telefone' : /cidade|estado/i.test(t) ? 'cidade' : /cnpj/i.test(t) ? 'cnpj' : /m[aá]quina/i.test(t) ? 'maquina' : /obs|foto|anexo/i.test(t) ? 'obs' : /cliente|nome|fazenda/i.test(t) ? 'nome' : '');
         if (alvo === 'maquina') { perguntarMaquinaInd({ ...f, maquina: '' }); return; }
-        if (alvo === 'obs') { pedirMidiaInd(f); return; }
+        if (alvo === 'escopo') { perguntarEscopoInd(f); return; }
+        if (alvo === 'obs') { pedirMidiaInd({ ...f, perguntouMidia: false, obsPerg: false }); return; }
         if (alvo === 'equip') { perguntarListaEquip(f); return; }
         if (alvo === 'nome' || alvo === 'telefone' || alvo === 'cidade' || alvo === 'cnpj') { perguntarDado(alvo, f); return; }
         mostrarResumo(f);
@@ -4253,7 +4334,7 @@ Você poderia detalhar se esta produtividade é ideal e qual modelo Roder/FAE se
                               {passo.resumo && (
                                 <div className="rounded-[14px] border-2 border-[#F6C400] bg-white px-3.5 py-3">
                                   <p className="m-0 mb-1 text-[11px] font-extrabold uppercase tracking-[0.08em] text-[#7A5F00]">Confira a indicação</p>
-                                  {([['Equipamento', passo.resumo.equipamento], ...((passo.resumo.extras || []).length ? [['Junto com', (passo.resumo.extras || []).join(', ')]] : []), ['Cliente', passo.resumo.cliente], ['Telefone', passo.resumo.telefone], ['Cidade', passo.resumo.cidade], ['CNPJ', passo.resumo.cnpj || 'Não informado'], ['Máquina do cliente', passo.resumo.maquina || 'Não informada'], ...(passo.resumo.observacao ? [['Observação', passo.resumo.observacao]] : []), ['Anexos', passo.resumo.anexos ? `${passo.resumo.anexos} arquivo${passo.resumo.anexos > 1 ? 's' : ''}` : 'Nenhum']] as [string, string][]).map(([rot, val]) => (
+                                  {([['Equipamento', passo.resumo.equipamento], ...((passo.resumo.extras || []).length ? [['Junto com', (passo.resumo.extras || []).join(', ')]] : []), ...(passo.resumo.emNomeDe ? [['Em nome de', passo.resumo.emNomeDe]] : []), ['Cliente', passo.resumo.cliente], ['Telefone', passo.resumo.telefone], ['Cidade', passo.resumo.cidade], ['CNPJ', passo.resumo.cnpj || 'Não informado'], ['Máquina do cliente', passo.resumo.maquina || 'Não informada'], ['Fornecimento', passo.resumo.escopo || 'Não informado'], ...(passo.resumo.observacao ? [['Observação', passo.resumo.observacao]] : []), ['Anexos', passo.resumo.anexos ? `${passo.resumo.anexos} arquivo${passo.resumo.anexos > 1 ? 's' : ''}` : 'Nenhum']] as [string, string][]).map(([rot, val]) => (
                                     <div key={rot} className="flex items-start justify-between gap-3 py-1.5 border-b border-[#F1F2F4] last:border-b-0 text-[14px]">
                                       <span className="text-[#5E6672] shrink-0">{rot}</span>
                                       <b className="font-extrabold text-right break-words min-w-0 text-[#1B1E22]">{val}</b>

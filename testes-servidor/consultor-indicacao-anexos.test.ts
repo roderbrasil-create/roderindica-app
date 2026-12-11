@@ -23,3 +23,14 @@ test('o roteiro do consultor segue a ordem: nome, telefone, equipamento, máquin
   assert.match(src, /Não sei/);
   assert.match(src, /indicacao-rascunho/);
 });
+
+test('só a gestão indica em nome de parceiro, e o roteiro pergunta fornecimento e observação', () => {
+  const srv = readFileSync(new URL('../server/consultorParceiro.ts', import.meta.url), 'utf8');
+  assert.match(srv, /em_nome_de/);
+  assert.match(srv, /quem\.via !== 'login' \|\| !GESTAO_LINK\.includes\(quem\.role\)/);
+  assert.match(srv, /api\/consultor\/parceiros/);
+  const src = readFileSync(new URL('../src/components/layout/EngineerHelper.tsx', import.meta.url), 'utf8');
+  assert.match(src, /perguntarEscopoInd\(f\)/);
+  assert.match(src, /pedirObsInd\(f\)/);
+  assert.match(src, /ehGestaoInd/);
+});
