@@ -90,6 +90,33 @@ export function validarCnpj(texto: string): { ok: true; digitos: string; formata
   return { ok: true, digitos: d, formatado: `${d.slice(0, 2)}.${d.slice(2, 5)}.${d.slice(5, 8)}/${d.slice(8, 12)}-${d.slice(12)}` };
 }
 
+// CPF (11 dígitos) ou CNPJ (14): o tipo sai sozinho do tamanho, quem digita não precisa dizer qual é.
+export function validarCpf(texto: string): { ok: true; digitos: string; formatado: string } | { ok: false } {
+  const d = String(texto || '').replace(/\D/g, '');
+  if (d.length !== 11 || /^(\d)\1+$/.test(d)) return { ok: false };
+  const calc = (base: string, pesoInicial: number) => {
+    const soma = base.split('').reduce((acc, n, i) => acc + Number(n) * (pesoInicial - i), 0);
+    const r = (soma * 10) % 11;
+    return r === 10 ? 0 : r;
+  };
+  const d1 = calc(d.slice(0, 9), 10);
+  const d2 = calc(d.slice(0, 9) + d1, 11);
+  if (d1 !== Number(d[9]) || d2 !== Number(d[10])) return { ok: false };
+  return { ok: true, digitos: d, formatado: `${d.slice(0, 3)}.${d.slice(3, 6)}.${d.slice(6, 9)}-${d.slice(9)}` };
+}
+
+export function validarDocumento(texto: string): { ok: true; tipo: 'CPF' | 'CNPJ'; digitos: string; formatado: string } | { ok: false } {
+  const d = String(texto || '').replace(/\D/g, '');
+  if (d.length === 11) { const r = validarCpf(d); return r.ok ? { ...r, tipo: 'CPF' } : { ok: false }; }
+  if (d.length === 14) { const r = validarCnpj(d); return r.ok ? { ...r, tipo: 'CNPJ' } : { ok: false }; }
+  return { ok: false };
+}
+
+// Rótulo certo para mostrar o documento guardado ("CPF 050.013.039-66" ou "CNPJ ...")
+export function rotuloDocumento(doc: string): 'CPF' | 'CNPJ' {
+  return String(doc || '').replace(/\D/g, '').length === 11 ? 'CPF' : 'CNPJ';
+}
+
 // "quero fazer uma indicação", "indicar", "vou mandar uma indicação de cabeçote".
 // Pergunta técnica ("qual garra você indica?", "o que indicar para picador?") não conta.
 export function querIndicar(texto: string): boolean {

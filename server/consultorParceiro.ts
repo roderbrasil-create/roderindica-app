@@ -12,7 +12,7 @@ import { Transform, pipeline } from 'stream';
 import { videoDoEquipamento } from '../src/lib/videoEquipamento';
 import { donoDoLinkCurto } from './linkCurtoDono';
 import {
-  PAPEIS_QUE_INDICAM, TOKEN_LINK_VALIDO, lerCidadeUf, primeiroNome, validarCnpj, validarTelefoneBR,
+  PAPEIS_QUE_INDICAM, TOKEN_LINK_VALIDO, lerCidadeUf, primeiroNome, validarDocumento, rotuloDocumento, validarTelefoneBR,
 } from '../src/lib/consultorIndicar';
 
 export type Quem = { uid: string; email: string; role: string } | null;
@@ -326,7 +326,7 @@ export function criarRotasConsultorParceiro(deps: DepsConsultorParceiro) {
             <tr><td style="padding: 8px 0; color: #666;">Canal:</td><td style="padding: 8px 0; font-weight: bold;">Conversa do Consultor Roder</td></tr>
             <tr><td style="padding: 8px 0; color: #666;">WhatsApp Cliente:</td><td style="padding: 8px 0; font-weight: bold;">${escHtml(dados.client_phone)}</td></tr>
             <tr><td style="padding: 8px 0; color: #666;">Cidade/UF:</td><td style="padding: 8px 0;">${escHtml(cidade)}/${escHtml(uf)}</td></tr>
-            ${dados.client_cnpj ? `<tr><td style="padding: 8px 0; color: #666;">CNPJ:</td><td style="padding: 8px 0;">${escHtml(dados.client_cnpj)}</td></tr>` : ''}
+            ${dados.client_cnpj ? `<tr><td style="padding: 8px 0; color: #666;">${rotuloDocumento(dados.client_cnpj)}:</td><td style="padding: 8px 0;">${escHtml(dados.client_cnpj)}</td></tr>` : ''}
             <tr><td style="padding: 8px 0; color: #666;">Equipamento:</td><td style="padding: 8px 0; color: #f97316; font-weight: bold;">${escHtml(produto)}</td></tr>
           </table>
           <div style="margin-top: 30px; text-align: center;">
@@ -374,7 +374,7 @@ export function criarRotasConsultorParceiro(deps: DepsConsultorParceiro) {
       const r: any = await deps.extrairIndicacao(texto, paraLer);
       const tel = validarTelefoneBR(String(r?.telefone || ''));
       const local = lerCidadeUf(String(r?.cidade || ''));
-      const c = String(r?.cnpj || '').trim() ? validarCnpj(String(r.cnpj)) : null;
+      const c = String(r?.cnpj || '').trim() ? validarDocumento(String(r.cnpj)) : null;
       const lista = (Array.isArray(r?.equipamentos) ? r.equipamentos : []).map((e: any) => limpaTexto(e, 120)).filter((e: string) => e.length >= 2).slice(0, 6);
       res.json({
         ok: true,
@@ -419,8 +419,8 @@ export function criarRotasConsultorParceiro(deps: DepsConsultorParceiro) {
       if (!local) return res.status(400).json({ error: 'Informe a cidade e o estado (UF).' });
       let cnpj = '';
       if (String(b.cnpj || '').trim()) {
-        const c = validarCnpj(String(b.cnpj));
-        if (!c.ok) return res.status(400).json({ error: 'CNPJ inválido.' });
+        const c = validarDocumento(String(b.cnpj));
+        if (!c.ok) return res.status(400).json({ error: 'CPF ou CNPJ inválido.' });
         cnpj = c.formatado;
       }
       const equip = await equipamentoDe(b);
@@ -502,7 +502,7 @@ export function criarRotasConsultorParceiro(deps: DepsConsultorParceiro) {
           type: 'system',
           author_name: dono.nome || 'Sistema',
           created_at: iso,
-          content: `Indicação inicial enviada pela conversa do Consultor Roder${dono.via === 'link' ? ' (link pessoal do parceiro)' : ''}.\n\nSOLICITAÇÃO: 1x ${equip.nome}${extras.map(e => `, 1x ${e}`).join('')}${maquina ? `\n\nMÁQUINA: ${maquina}` : ''}${observacao ? `\n\nOBSERVAÇÃO: ${observacao}` : ''}\n\nCLIENTE: ${cliente} | ${tel.formatado} | ${localizacao}${cnpj ? ` | CNPJ ${cnpj}` : ''}`,
+          content: `Indicação inicial enviada pela conversa do Consultor Roder${dono.via === 'link' ? ' (link pessoal do parceiro)' : ''}.\n\nSOLICITAÇÃO: 1x ${equip.nome}${extras.map(e => `, 1x ${e}`).join('')}${maquina ? `\n\nMÁQUINA: ${maquina}` : ''}${observacao ? `\n\nOBSERVAÇÃO: ${observacao}` : ''}\n\nCLIENTE: ${cliente} | ${tel.formatado} | ${localizacao}${cnpj ? ` | ${rotuloDocumento(cnpj)} ${cnpj}` : ''}`,
           attachments: [],
         }],
         created_at: iso,

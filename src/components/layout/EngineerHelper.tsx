@@ -58,7 +58,7 @@ import { separarPainel, type PainelConversa } from '../../lib/painelConsultor';
 export { separarPainel, type PainelConversa };
 import {
   CHAVE_PARCEIRO_LINK, PAPEIS_QUE_INDICAM, TOKEN_LINK_VALIDO, WHATS_COMERCIAL, WHATS_COMERCIAL_TEXTO,
-  lerCidadeUf, primeiroNome, querIndicar, textoLinkCliente, validarCnpj, validarTelefoneBR,
+  lerCidadeUf, primeiroNome, querIndicar, textoLinkCliente, validarDocumento, rotuloDocumento, validarTelefoneBR,
 } from '../../lib/consultorIndicar';
 import { linkWhatsSemNumero, textoEquipamentoCliente } from '../../lib/mensagemWhatsCliente';
 import { textoEnvioModelo, prepararFotoEnvio, compartilharModeloComFoto, comDestocadorDthCorrigido } from '../../lib/envioEquipamento';
@@ -357,11 +357,12 @@ interface EquipIndicar { nome: string; pid?: string; mid?: string }
 interface ResumoIndicar { emNomeDe?: string; escopo?: string; equipamento: string; cliente: string; telefone: string; cidade: string; cnpj: string; extras?: string[]; maquina?: string; observacao?: string; anexos?: number }
 interface PassoIndicar {
   opcoes?: OpcaoIndicar[];
+  lista?: boolean; // lista de equipamentos: tocar num tipo mostra só ele e os modelos logo abaixo
   resumo?: ResumoIndicar;
   ok?: boolean;
   whats?: string;
 }
-type EtapaIndicar = 'parceiro' | 'escopo' | 'obs' | 'livre' | 'midia' | 'maquina' | 'maquina_modelo' | 'suporte' | 'equip_confirma' | 'equip_lista' | 'equip_modelo' | 'modo' | 'nome' | 'telefone' | 'cidade' | 'cnpj' | 'resumo' | 'corrigir' | 'enviando';
+type EtapaIndicar = 'parceiro' | 'escopo' | 'obs' | 'livre' | 'midia' | 'maquina' | 'maquina_modelo' | 'suporte' | 'equip_confirma' | 'equip_lista' | 'equip_modelo' | 'mais' | 'modo' | 'nome' | 'telefone' | 'cidade' | 'cnpj' | 'resumo' | 'corrigir' | 'enviando';
 interface FluxoIndicar {
   etapa: EtapaIndicar;
   equip?: EquipIndicar;
@@ -389,6 +390,8 @@ interface FluxoIndicar {
   parceiroPerg?: boolean;
   escopo?: string;
   escopoPerg?: boolean;
+  maisPerg?: boolean; // já perguntou se há mais algum equipamento
+  adicionando?: boolean; // o próximo equipamento escolhido entra em 'extras'
   obsPerg?: boolean;
 }
 // Equipamentos que trabalham pendurados em ponteira ou link (garra, traçadora, cabeçote multifuncional)
@@ -2757,9 +2760,12 @@ export default function EngineerHelper({ isFullPage = false }: { isFullPage?: bo
       ],
     });
   };
+  const [tipoAbertoInd, setTipoAbertoInd] = useState<string | null>(null);
   const perguntarListaEquip = (fluxo: FluxoIndicar, texto = 'Qual equipamento?') => {
     setFluxoInd({ ...fluxo, etapa: 'equip_lista' });
+    setTipoAbertoInd(null);
     falaInd(`${texto} Toque numa opção ou escreva o nome.`, {
+      lista: true,
       opcoes: [...catalogProducts.map(p => ({ rotulo: p.name, valor: `p:${p.id}` })), CANCELAR_IND],
     });
   };
@@ -2767,7 +2773,7 @@ export default function EngineerHelper({ isFullPage = false }: { isFullPage?: bo
     nome: ['Qual o **nome do cliente** ou da empresa/fazenda?', [CANCELAR_IND]],
     telefone: ['**Telefone** (WhatsApp) do cliente, com DDD?', [CANCELAR_IND]],
     cidade: ['**Cidade** e estado do cliente? (ex.: Sorriso MT)', [CANCELAR_IND]],
-    cnpj: ['**CNPJ** do cliente, se souber.', [{ rotulo: 'Pular', valor: 'pular' }, CANCELAR_IND]],
+    cnpj: ['**CPF ou CNPJ** do cliente, se souber.', [{ rotulo: 'Pular', valor: 'pular' }, CANCELAR_IND]],
   };
   const perguntarDado = (etapa: 'nome' | 'telefone' | 'cidade' | 'cnpj', fluxo: FluxoIndicar, aviso = '') => {
     setFluxoInd({ ...fluxo, etapa });
@@ -2807,11 +2813,18 @@ export default function EngineerHelper({ isFullPage = false }: { isFullPage?: bo
     if (!f.maquina && !f.maquinaPerg) { perguntarMaquinaInd(f); return; }
     if (!f.suportePerg && usaPonteiraOuLink(f.equip.nome) && !(f.extras || []).some(x => /ponteira|link/i.test(x))) { perguntarSuporteInd(f); return; }
     if (!f.escopoPerg && !f.escopo) { perguntarEscopoInd(f); return; }
+    if (!f.maisPerg) { perguntarMaisInd(f); return; }
     if (!f.cidade) { perguntarDado('cidade', f); return; }
     if (!f.cnpjPerg && !f.cnpj) { perguntarDado('cnpj', f); return; }
     if (!f.perguntouMidia) { pedirMidiaInd(f); return; }
     if (!f.obsPerg) { pedirObsInd(f); return; }
     mostrarResumo(f);
+  };
+  const perguntarMaisInd = (f: FluxoIndicar) => {
+    setFluxoInd({ ...f, etapa: 'mais', maisPerg: true, adicionando: false });
+    falaInd(`Tem **mais algum equipamento** para incluir nesta indicação? Se forem em máquinas diferentes, escreva na observação qual máquina é de cada um.`, {
+      opcoes: [{ rotulo: 'Não, só esse', valor: 'mais:nao', destaque: true }, { rotulo: 'Sim, adicionar outro', valor: 'mais:sim' }, CANCELAR_IND],
+    });
   };
   const perguntarParceiroInd = (f: FluxoIndicar) => {
     setFluxoInd({ ...f, etapa: 'parceiro', parceiroPerg: true });
@@ -2909,6 +2922,11 @@ export default function EngineerHelper({ isFullPage = false }: { isFullPage?: bo
 
   // Equipamento definido: segue para "como prefere" (ou volta ao resumo, ou já gera o link)
   const equipEscolhido = (equip: EquipIndicar, fluxo: FluxoIndicar) => {
+    if (fluxo.adicionando && fluxo.equip) {
+      const jaTem = equip.nome === fluxo.equip.nome || (fluxo.extras || []).includes(equip.nome);
+      avancarInd({ ...fluxo, adicionando: false, maisPerg: false, candidato: undefined, familia: undefined, extras: jaTem ? fluxo.extras : [...(fluxo.extras || []), equip.nome] });
+      return;
+    }
     const f: FluxoIndicar = { ...fluxo, equip, candidato: undefined, familia: undefined };
     if (f.modo === 'link') { gerarLinkClienteInd(f); return; }
     avancarInd(f);
@@ -3058,6 +3076,12 @@ export default function EngineerHelper({ isFullPage = false }: { isFullPage?: bo
         return;
       }
       case 'equip_lista': {
+        if (valor?.startsWith('m:') || valor?.startsWith('nm:')) {
+          const partes = valor.split(':');
+          const prodL = catalogProducts.find(p => p.id === partes[1]);
+          const modL = prodL && valor.startsWith('m:') ? (prodL.models || []).find(x => x.id === partes[2]) : undefined;
+          if (prodL) { equipEscolhido(nomeEquip(prodL, modL || null), f); return; }
+        }
         if (valor?.startsWith('p:')) {
           const prod = catalogProducts.find(p => p.id === valor.slice(2));
           if (!prod) { perguntarListaEquip(f); return; }
@@ -3073,6 +3097,11 @@ export default function EngineerHelper({ isFullPage = false }: { isFullPage?: bo
         if (fam) { equipEscolhido(nomeEquip(fam, (fam.models || [])[0]), f); return; }
         if (t.length >= 2 && f.modo !== 'link') { equipEscolhido({ nome: t.slice(0, 120) }, f); return; }
         perguntarListaEquip(f);
+        return;
+      }
+      case 'mais': {
+        if (valor === 'mais:sim' || (!valor && /^(sim|s|tem|mais um|outro)\b/i.test(t))) { perguntarListaEquip({ ...f, adicionando: true }, 'Qual o outro equipamento?'); return; }
+        avancarInd({ ...f, maisPerg: true });
         return;
       }
       case 'equip_modelo': {
@@ -3191,9 +3220,9 @@ export default function EngineerHelper({ isFullPage = false }: { isFullPage?: bo
         return;
       }
       case 'cnpj': {
-        if (valor === 'pular' || (!valor && /^(pular|pula|n[aã]o sei|n[aã]o tenho|sem cnpj|n[aã]o)\b/i.test(t))) { avancarInd({ ...f, cnpj: '', cnpjPerg: true }); return; }
-        const c = validarCnpj(t);
-        if (!c.ok) { perguntarDado('cnpj', f, 'Esse CNPJ não confere. Confira os números ou toque em Pular.'); return; }
+        if (valor === 'pular' || (!valor && /^(pular|pula|n[aã]o sei|n[aã]o tenho|sem cnpj|sem cpf|sem documento|n[aã]o)\b/i.test(t))) { avancarInd({ ...f, cnpj: '', cnpjPerg: true }); return; }
+        const c = validarDocumento(t);
+        if (!c.ok) { perguntarDado('cnpj', f, 'Esse número não confere. Confira os dígitos do CPF ou CNPJ, ou toque em Pular.'); return; }
         avancarInd({ ...f, cnpj: c.formatado, cnpjPerg: true });
         return;
       }
@@ -3205,7 +3234,7 @@ export default function EngineerHelper({ isFullPage = false }: { isFullPage?: bo
             opcoes: [
               { rotulo: 'Equipamento', valor: 'c:equip' }, { rotulo: 'Cliente', valor: 'c:nome' },
               { rotulo: 'Telefone', valor: 'c:telefone' }, { rotulo: 'Cidade', valor: 'c:cidade' },
-              { rotulo: 'CNPJ', valor: 'c:cnpj' }, { rotulo: 'Máquina do cliente', valor: 'c:maquina' },
+              { rotulo: 'CPF/CNPJ', valor: 'c:cnpj' }, { rotulo: 'Máquina do cliente', valor: 'c:maquina' },
               { rotulo: 'Fornecimento', valor: 'c:escopo' }, { rotulo: 'Observação e anexos', valor: 'c:obs' }, CANCELAR_IND,
             ],
           });
@@ -4335,7 +4364,46 @@ Você poderia detalhar se esta produtividade é ideal e qual modelo Roder/FAE se
                           const ativo = ultima && !loading;
                           return (
                             <>
-                              {passo.opcoes && passo.opcoes.length > 0 && (
+                              {passo.lista && ativo && (() => {
+                                const aberto = catalogProducts.find(p => p.id === tipoAbertoInd && (p.models || []).length > 1);
+                                const base = 'min-h-[44px] h-auto px-3.5 py-2 rounded-xl border-[1.5px] text-[14.5px] font-bold leading-snug transition active:scale-[0.98]';
+                                if (aberto) {
+                                  return (
+                                    <div className="pt-1 flex flex-col gap-2">
+                                      <button type="button" onClick={() => setTipoAbertoInd(null)} className={cn(base, 'w-full text-left border-[#F6C400] bg-[#F6C400] text-[#1B1E22] flex items-center justify-between gap-2')} aria-label={`Fechar ${aberto.name} e ver todos os equipamentos`}>
+                                        <span>{aberto.name}</span><X className="h-4 w-4 shrink-0" />
+                                      </button>
+                                      <div className="flex flex-col gap-2 pl-3 border-l-[3px] border-[#F6C400]">
+                                        {(aberto.models || []).map(m => (
+                                          <button key={m.id} type="button" onClick={() => escolherOpcaoInd({ rotulo: rotuloModelo(m), valor: `m:${aberto.id}:${m.id}` })} className={cn(base, 'w-full text-center border-[#1B1E22] bg-white text-[#1B1E22]')}>
+                                            {rotuloModelo(m)}
+                                          </button>
+                                        ))}
+                                        <button type="button" onClick={() => escolherOpcaoInd({ rotulo: 'Não sei o modelo, a Roder ajuda a escolher', valor: `nm:${aberto.id}` })} className={cn(base, 'w-full text-center border-[#1B1E22] bg-white text-[#1B1E22]')}>
+                                          Não sei, a Roder ajuda a escolher
+                                        </button>
+                                      </div>
+                                      <button type="button" onClick={() => escolherOpcaoInd(CANCELAR_IND)} className={cn(base, 'w-full text-center border-[#DADDE1] bg-white text-[#5B6168] font-semibold')}>Cancelar indicação</button>
+                                    </div>
+                                  );
+                                }
+                                return (
+                                  <div className="pt-1 flex flex-wrap gap-2">
+                                    {(passo.opcoes || []).map(op => {
+                                      const prodOp = op.valor.startsWith('p:') ? catalogProducts.find(p => p.id === op.valor.slice(2)) : undefined;
+                                      const temModelos = !!prodOp && (prodOp.models || []).length > 1;
+                                      return (
+                                        <button key={op.valor} type="button"
+                                          onClick={() => temModelos ? setTipoAbertoInd(prodOp!.id) : escolherOpcaoInd(op)}
+                                          className={cn(base, 'text-left', op.valor === 'cancelar' ? 'border-[#DADDE1] bg-white text-[#5B6168] font-semibold' : 'border-[#1B1E22] bg-white text-[#1B1E22]')}>
+                                          {op.rotulo}{temModelos ? ' ▾' : ''}
+                                        </button>
+                                      );
+                                    })}
+                                  </div>
+                                );
+                              })()}
+                              {passo.opcoes && passo.opcoes.length > 0 && !(passo.lista && ativo) && (
                                 <div className={cn('pt-1 gap-2', passo.opcoes.length > 6 ? 'flex flex-wrap' : 'flex flex-col')}>
                                   {passo.opcoes.map(op => (
                                     <button
@@ -4356,7 +4424,7 @@ Você poderia detalhar se esta produtividade é ideal e qual modelo Roder/FAE se
                               {passo.resumo && (
                                 <div className="rounded-[14px] border-2 border-[#F6C400] bg-white px-3.5 py-3">
                                   <p className="m-0 mb-1 text-[11px] font-extrabold uppercase tracking-[0.08em] text-[#7A5F00]">Confira a indicação</p>
-                                  {([['Equipamento', passo.resumo.equipamento], ...((passo.resumo.extras || []).length ? [['Junto com', (passo.resumo.extras || []).join(', ')]] : []), ...(passo.resumo.emNomeDe ? [['Em nome de', passo.resumo.emNomeDe]] : []), ['Cliente', passo.resumo.cliente], ['Telefone', passo.resumo.telefone], ['Cidade', passo.resumo.cidade], ['CNPJ', passo.resumo.cnpj || 'Não informado'], ['Máquina do cliente', passo.resumo.maquina || 'Não informada'], ['Fornecimento', passo.resumo.escopo || 'Não informado'], ...(passo.resumo.observacao ? [['Observação', passo.resumo.observacao]] : []), ['Anexos', passo.resumo.anexos ? `${passo.resumo.anexos} arquivo${passo.resumo.anexos > 1 ? 's' : ''}` : 'Nenhum']] as [string, string][]).map(([rot, val]) => (
+                                  {([['Equipamento', passo.resumo.equipamento], ...((passo.resumo.extras || []).length ? [['Junto com', (passo.resumo.extras || []).join(', ')]] : []), ...(passo.resumo.emNomeDe ? [['Em nome de', passo.resumo.emNomeDe]] : []), ['Cliente', passo.resumo.cliente], ['Telefone', passo.resumo.telefone], ['Cidade', passo.resumo.cidade], [passo.resumo.cnpj ? rotuloDocumento(passo.resumo.cnpj) : 'CPF/CNPJ', passo.resumo.cnpj || 'Não informado'], ['Máquina do cliente', passo.resumo.maquina || 'Não informada'], ['Fornecimento', passo.resumo.escopo || 'Não informado'], ...(passo.resumo.observacao ? [['Observação', passo.resumo.observacao]] : []), ['Anexos', passo.resumo.anexos ? `${passo.resumo.anexos} arquivo${passo.resumo.anexos > 1 ? 's' : ''}` : 'Nenhum']] as [string, string][]).map(([rot, val]) => (
                                     <div key={rot} className="flex items-start justify-between gap-3 py-1.5 border-b border-[#F1F2F4] last:border-b-0 text-[14px]">
                                       <span className="text-[#5E6672] shrink-0">{rot}</span>
                                       <b className="font-extrabold text-right break-words min-w-0 text-[#1B1E22]">{val}</b>
@@ -6575,7 +6643,7 @@ Você poderia me detalhar os requisitos de acoplamento no trator e o funcionamen
 
                 {/* Caixa de texto, com os atalhos logo acima durante a conversa */}
                 <div className="shrink-0 px-3 pt-1 pb-[calc(env(safe-area-inset-bottom,0px)+10px)]">
-                  {conversaVazia && onboardingStep === 'COMPLETED' && !inputValue.trim() && (
+                  {conversaVazia && !fluxoInd && onboardingStep === 'COMPLETED' && !inputValue.trim() && (
                     <div className="ccel-atalhos flex gap-2 overflow-x-auto pb-2 -mx-3 px-3">
                       {podeIndicar && !fluxoInd && (ehParceiroConsultor || perfilConsultor === 'visitante') && (
                         <button type="button" onClick={tocarIndicar} disabled={loading} className="ccel-chip border-[#F6C400] bg-[#F6C400] font-extrabold">
@@ -6591,7 +6659,7 @@ Você poderia me detalhar os requisitos de acoplamento no trator e o funcionamen
                       ))}
                     </div>
                   )}
-                  {!conversaVazia && onboardingStep === 'COMPLETED' && perfilConsultor !== 'visitante' && (
+                  {!conversaVazia && !fluxoInd && onboardingStep === 'COMPLETED' && perfilConsultor !== 'visitante' && (
                     <div className="ccel-atalhos flex gap-2 overflow-x-auto pb-2 -mx-3 px-3">
                       {ehParceiroConsultor ? (<>
                         {podeIndicar && !fluxoInd && (
@@ -6630,7 +6698,7 @@ Você poderia me detalhar os requisitos de acoplamento no trator e o funcionamen
                       </>)}
                     </div>
                   )}
-                  {!conversaVazia && onboardingStep === 'COMPLETED' && perfilConsultor === 'visitante' && (
+                  {!conversaVazia && !fluxoInd && onboardingStep === 'COMPLETED' && perfilConsultor === 'visitante' && (
                     <div className="ccel-atalhos flex gap-2 overflow-x-auto pb-2 -mx-3 px-3">
                       {podeIndicar && !fluxoInd && (
                         <button type="button" onClick={tocarIndicar} disabled={loading} className="ccel-chip border-[#F6C400] bg-[#F6C400] font-extrabold">
