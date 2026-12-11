@@ -427,7 +427,8 @@ export default function PublicBudgetRequest() {
   const pecasUrls = [(activeModel as any)?.parts_manual_url, (product as any)?.parts_manual_url].filter(Boolean);
   const candidatasFicha: string[] = [(activeModel as any)?.pdf_url, (product as any)?.pdf_url].filter(Boolean);
   const ehGmt035 = /gmt\s*-?\s*035/i.test(`${displayProductName} ${displayModelName}`);
-  const fichaUrl = (ehEngateXcmg ? '/catalogo/engate/Ficha_Engate_DHG-08_XCMG_180_225.pdf' : '') || (ehGmt035 ? '/fichas-gmt/Ficha_GMT_035_Guindaste.pdf' : '') ||
+  const ehEngateCat320 = (activeModel as any)?.technical_specs?.codigo_roder === '6000.7000.0014';
+  const fichaUrl = (ehEngateCat320 ? '/catalogo/engate/Ficha_Engate_DHG-08_CAT_320.pdf' : '') || (ehEngateXcmg ? '/catalogo/engate/Ficha_Engate_DHG-08_XCMG_180_225.pdf' : '') || (ehGmt035 ? '/fichas-gmt/Ficha_GMT_035_Guindaste.pdf' : '') ||
     candidatasFicha.find(u => !ehDePecas(u) && !pecasUrls.includes(u)) || '';
   const primeiroNome = formData.client_name.trim().split(/\s+/)[0] || '';
 
