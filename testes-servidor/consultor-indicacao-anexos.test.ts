@@ -34,3 +34,10 @@ test('só a gestão indica em nome de parceiro, e o roteiro pergunta forneciment
   assert.match(src, /pedirObsInd\(f\)/);
   assert.match(src, /ehGestaoInd/);
 });
+
+test('a indicação em andamento fica guardada 12 horas e some ao terminar', () => {
+  const src = readFileSync(new URL('../src/components/layout/EngineerHelper.tsx', import.meta.url), 'utf8');
+  assert.match(src, /VALIDADE_BACKUP_IND_MS = 12 \* 60 \* 60 \* 1000/);
+  assert.match(src, /localStorage\.removeItem\(CHAVE_BACKUP_IND\)/);
+  assert.match(src, /localStorage\.setItem\(CHAVE_BACKUP_IND/);
+});

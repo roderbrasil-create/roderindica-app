@@ -397,6 +397,20 @@ const usaPonteiraOuLink = (nome = '') => /garra|tra[cç]adora|multifuncional|\bc
 // Anexo da indicação: lido no navegador e mandado em base64 (foto, print, vídeo, PDF ou áudio, até 30 MB cada)
 const ANEXO_MAX_BYTES_IND = 30 * 1024 * 1024;
 const ANEXOS_MAX_IND = 8;
+// Indicação em andamento fica guardada 12 horas no aparelho: se o parceiro fechar o navegador para
+// pegar um dado no WhatsApp, ao voltar a conversa continua de onde parou (as fotos precisam ser anexadas de novo)
+const CHAVE_BACKUP_IND = 'roder_helper_ind_backup';
+const VALIDADE_BACKUP_IND_MS = 12 * 60 * 60 * 1000;
+(function restaurarIndicacaoGuardada() {
+  try {
+    if (typeof window === 'undefined' || sessionStorage.getItem('roder_helper_fluxo_ind')) return;
+    const b = JSON.parse(localStorage.getItem(CHAVE_BACKUP_IND) || 'null');
+    if (!b || !b.fluxo || Date.now() - Number(b.t || 0) > VALIDADE_BACKUP_IND_MS) { localStorage.removeItem(CHAVE_BACKUP_IND); return; }
+    sessionStorage.setItem('roder_helper_fluxo_ind', JSON.stringify(b.fluxo));
+    if (Array.isArray(b.messages) && b.messages.length) sessionStorage.setItem('roder_helper_messages', JSON.stringify(b.messages));
+    sessionStorage.setItem('roder_helper_isOpen', 'true');
+  } catch { /* sem armazenamento: segue sem restaurar */ }
+})();
 function arquivoParaBase64(arq: File): Promise<string> {
   return new Promise((ok, erro) => {
     const leitor = new FileReader();
@@ -2033,6 +2047,14 @@ export default function EngineerHelper({ isFullPage = false }: { isFullPage?: bo
       sessionStorage.setItem('roder_helper_messages', JSON.stringify(messages));
     } catch (e) {}
   }, [messages]);
+
+  // cópia de 12 horas da indicação em andamento (some quando a indicação termina ou é cancelada)
+  useEffect(() => {
+    try {
+      if (fluxoInd && fluxoInd.etapa !== 'enviando') localStorage.setItem(CHAVE_BACKUP_IND, JSON.stringify({ t: Date.now(), fluxo: fluxoInd, messages: messages.slice(-60) }));
+      else if (!fluxoInd) localStorage.removeItem(CHAVE_BACKUP_IND);
+    } catch (e) {}
+  }, [fluxoInd, messages]);
 
   // Outras telas abrem o consultor já com uma pergunta (perguntas prontas da tela inicial do parceiro)
   const [perguntaPendente, setPerguntaPendente] = useState<{ texto: string; n: number } | null>(null);
