@@ -460,7 +460,7 @@ export default function PublicBudgetRequest() {
           {(videoUrl || fichaUrl) && (
             <div className="flex gap-2.5 mt-4">
               {videoUrl && <button type="button" onClick={() => abrirDocumento(videoUrl, tituloEquip)} className="flex-1 h-12 rounded-xl border border-slate-300 bg-white font-extrabold text-sm">▶ Ver vídeo</button>}
-              {fichaUrl && <button type="button" onClick={() => abrirDocumento(fichaUrl, `Ficha ${tituloEquip}`)} className="flex-1 h-12 rounded-xl border border-slate-300 bg-white font-extrabold text-sm flex items-center justify-center gap-1.5"><FileText className="h-4 w-4" /> Ver ficha</button>}
+              {fichaUrl && <button type="button" onClick={() => abrirDocumento(fichaUrl, `Ficha ${tituloEquip}`)} className="flex-1 h-12 rounded-xl border border-slate-300 bg-white font-extrabold text-sm flex items-center justify-center gap-1.5"><FileText className="h-4 w-4" /> Ficha do produto</button>}
             </div>
           )}
           <p className="text-xs text-slate-400 mt-6">Roder Máquinas e Equipamentos · desde 2002</p>
@@ -530,7 +530,7 @@ export default function PublicBudgetRequest() {
             {(videoUrl || fichaUrl) && (
               <div className="flex gap-1.5 mt-2">
                 {videoUrl && <button type="button" onClick={() => { setVideoAberto(true); document.getElementById('video-equipamento')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }} className="px-3 py-1.5 rounded-full bg-[#CF5B58] text-white text-xs font-bold flex items-center gap-1"><Play className="h-3.5 w-3.5 fill-white" /> Vídeo</button>}
-                {fichaUrl && <button type="button" onClick={() => abrirDocumento(fichaUrl, `Ficha ${tituloEquip}`)} className="px-3 py-1.5 rounded-full bg-[#5E86B5] text-white text-xs font-bold flex items-center gap-1"><FileText className="h-3.5 w-3.5" /> Ficha</button>}
+                {fichaUrl && <button type="button" onClick={() => abrirDocumento(fichaUrl, `Ficha ${tituloEquip}`)} className="mt-1 px-3.5 py-2 rounded-full bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-xs font-bold flex items-center gap-1.5 shadow-sm"><FileText className="h-4 w-4" /> Ficha do produto <ChevronRight className="h-3.5 w-3.5" /></button>}
               </div>
             )}
           </div>
