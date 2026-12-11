@@ -3,13 +3,13 @@ import { entradaParaGravar } from '../lib/observacaoParceiro';
 import { avisoCrmTriagemVisivel, TEXTO_AVISO_CRM_TRIAGEM } from '../lib/avisoCrmTriagem';
 import Layout from '../components/layout/Layout';
 import { collection, query, where, onSnapshot, orderBy, doc, updateDoc, getDocs, addDoc, getDoc, arrayUnion } from 'firebase/firestore';
-import { db } from '../lib/firebase';
+import { db, auth } from '../lib/firebase';
 import { Indication, UserProfile } from '../types';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '../components/ui/card';
 import { Button } from '../components/ui/button';
 import { Badge } from '../components/ui/badge';
 import { toast } from 'sonner';
-import { cn, safeFormatDate, getSlaRemainingInfo, numeroWhats } from '../lib/utils';
+import { cn, safeFormatDate, getSlaRemainingInfo, numeroWhats, getApiBaseUrl } from '../lib/utils';
 import { 
   CheckCircle2, 
   XCircle, 
@@ -34,7 +34,8 @@ import {
   Send,
   X,
   ExternalLink,
-  Archive
+  Archive,
+  Mail
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { HelpTooltip } from '../components/base/HelpTooltip';
@@ -55,6 +56,28 @@ export default function Triagem() {
   const [indications, setIndications] = useState<Indication[]>([]);
   const [internalSellers, setInternalSellers] = useState<UserProfile[]>([]);
   const [selectedIndication, setSelectedIndication] = useState<Indication | null>(null);
+  const [reenviandoEmail, setReenviandoEmail] = useState<string | null>(null);
+
+  // Reenvia o e-mail da gestão de uma indicação do consultor (o servidor usa os dados gravados nela)
+  const reenviarEmail = async (ind: Indication) => {
+    if (reenviandoEmail) return;
+    setReenviandoEmail(ind.id);
+    try {
+      const token = await auth.currentUser?.getIdToken();
+      const r = await fetch(`${getApiBaseUrl()}/api/consultor/indicacao/${encodeURIComponent(ind.id)}/reenviar-email`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: '{}',
+      });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok || !j.ok) throw new Error(j.error || 'Não consegui reenviar o e-mail.');
+      toast.success('E-mail reenviado para a gestão.');
+    } catch (e: any) {
+      toast.error(e?.message || 'Não consegui reenviar o e-mail.');
+    } finally {
+      setReenviandoEmail(null);
+    }
+  };
   const [selectedSeller, setSelectedSeller] = useState<string>('');
   const [isAssignDialogOpen, setIsAssignDialogOpen] = useState(false);
   const [isDuplicateDialogOpen, setIsDuplicateDialogOpen] = useState(false);
@@ -924,6 +947,25 @@ export default function Triagem() {
                     </div>
                   )}
                 </div>
+
+                {/* E-mail da gestão das indicações feitas pelo consultor: mostra se saiu e deixa reenviar */}
+                {(ind as any).origem === 'consultor' && (
+                  <div className="px-3 py-1.5 border-t border-border/40 flex items-center justify-between gap-2 text-[10px]">
+                    <span className={cn('font-semibold', (ind as any).email_gestao_ok === false ? 'text-red-600' : 'text-muted-foreground')}>
+                      {(ind as any).email_gestao_ok === true ? 'E-mail da gestão enviado' : (ind as any).email_gestao_ok === false ? 'E-mail da gestão NÃO saiu' : 'E-mail da gestão sem registro'}
+                    </span>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="h-6 px-2 text-[10px] font-bold uppercase"
+                      disabled={reenviandoEmail === ind.id}
+                      onClick={() => reenviarEmail(ind)}
+                    >
+                      {reenviandoEmail === ind.id ? <Loader2 className="h-3 w-3 mr-1 animate-spin" /> : <Mail className="h-3 w-3 mr-1" />}
+                      Reenviar e-mail
+                    </Button>
+                  </div>
+                )}
 
                 {/* Footer with action buttons */}
                 <div className="px-3 py-2 bg-muted/30 border-t border-border flex items-center gap-1.5 justify-between shrink-0">

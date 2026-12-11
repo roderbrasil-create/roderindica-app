@@ -510,3 +510,23 @@ test('e-mail da indicação: triagem entra na lista e a falha de envio fica regi
   assert.match(src, /E-mail NÃO enviado/);
   assert.match(src, /email_gestao_ok/);
 });
+
+test('REENVIAR E-MAIL: gestão e triagem reenviam só para a gestão; vendedor e indicação de outra origem não', async () => {
+  const { db, r, emails, quemAtual } = montar({ uid: 'gis', role: 'manager', email: 'gislene@roderbrasil.com.br' });
+  db.dados.indications = {
+    i1: { origem: 'consultor', client_name: 'Ademar Vidor', client_phone: '(66) 99999-1234', client_location: 'Sorriso - MT', external_seller_name: 'Carlos Pereira', external_seller_email: 'carlos@gmail.com', items: [{ product_name: 'CMF 600' }] },
+    i2: { origem: 'app', client_name: 'Outro', client_phone: '(66) 99999-1234', client_location: 'Sorriso - MT' },
+  };
+  const ok = await chamar(r.rotaReenviarEmail, { params: { id: 'i1' }, body: {} });
+  assert.equal(ok.statusCode, 200);
+  assert.ok(emails.includes('gislene@roderbrasil.com.br') && emails.includes('jeferson@roderbrasil.com.br'));
+  assert.ok(!emails.includes('carlos@gmail.com'), 'o parceiro não recebe a confirmação de novo');
+  const antes = emails.length;
+  assert.equal((await chamar(r.rotaReenviarEmail, { params: { id: 'i2' }, body: {} })).statusCode, 400);
+  assert.equal((await chamar(r.rotaReenviarEmail, { params: { id: 'nao-existe' }, body: {} })).statusCode, 404);
+  assert.equal(emails.length, antes);
+  quemAtual.v = { uid: 'hel', role: 'internal_seller', email: 'heloisa@x.com' };
+  assert.equal((await chamar(r.rotaReenviarEmail, { params: { id: 'i1' }, body: {} })).statusCode, 403);
+  quemAtual.v = null;
+  assert.equal((await chamar(r.rotaReenviarEmail, { params: { id: 'i1' }, body: {} })).statusCode, 403);
+});

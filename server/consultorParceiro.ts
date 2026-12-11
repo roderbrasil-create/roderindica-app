@@ -298,7 +298,7 @@ export function criarRotasConsultorParceiro(deps: DepsConsultorParceiro) {
   }
 
   // Os mesmos e-mails do envio pelo app (src/services/emailService.ts): gestão e confirmação ao parceiro
-  async function enviarEmails(dados: any, dono: { nome: string; email: string }) {
+  async function enviarEmails(dados: any, dono: { nome: string; email: string }, opcoes: { soGestao?: boolean } = {}) {
     if (!deps.enviarEmail) return { ok: false, falhas: ['e-mail não configurado no servidor'], para: '' };
     const obrigatorios = ['gislene@roderbrasil.com.br', 'contato@roderbrasil.com.br', 'roderbrasil@gmail.com', 'luanacamargo@roderbrasil.com.br', 'jeferson@roderbrasil.com.br'];
     let config: any = {};
@@ -348,7 +348,8 @@ export function criarRotasConsultorParceiro(deps: DepsConsultorParceiro) {
     // um e-mail para CADA pessoa: se o servidor recusar um endereço, os outros recebem do mesmo jeito e o registro diz qual falhou
     const nomesEnvio: string[] = [...destinos];
     const envios: Promise<any>[] = destinos.map(e => deps.enviarEmail!(e, assunto, html));
-    if (dono.email && dono.email.includes('@') && !dono.email.endsWith('@mobile.roder.com.br') && config.confirmation_partner !== false) {
+    // no reenvio pela triagem o parceiro não recebe de novo: ele já ganhou a confirmação (ou o problema era só na gestão)
+    if (!opcoes.soGestao && dono.email && dono.email.includes('@') && !dono.email.endsWith('@mobile.roder.com.br') && config.confirmation_partner !== false) {
       const htmlParceiro = `
         <div style="font-family: sans-serif; color: #333;">
           <h2 style="color: #eab308;">Olá ${escHtml(dono.nome)},</h2>
@@ -553,6 +554,33 @@ export function criarRotasConsultorParceiro(deps: DepsConsultorParceiro) {
     }
   }
 
+  // POST /api/consultor/indicacao/:id/reenviar-email  (admin, gerência e triagem)
+  // Manda de novo o e-mail da gestão de uma indicação feita pelo consultor, com os dados que estão gravados nela.
+  // Não cria nada e não mexe no cliente: só reenvia e registra o resultado na própria indicação.
+  async function rotaReenviarEmail(req: any, res: any) {
+    try {
+      const q = await quemChama(req);
+      if (!q || !['admin', 'manager', 'triagem'].includes(q.role)) return res.status(403).json({ error: 'Só a gestão e a triagem reenviam o e-mail.' });
+      const id = String(req.params?.id || '');
+      if (!/^[A-Za-z0-9_-]{1,128}$/.test(id)) return res.status(400).json({ error: 'Indicação inválida.' });
+      if (passouLimite(`consreenv:${q.uid}`, 30, 60 * 60 * 1000)) return res.status(429).json({ error: 'Muitos reenvios seguidos. Espere alguns minutos.' });
+      const ref = db.collection('indications').doc(id);
+      const snap = await ref.get();
+      if (!snap.exists) return res.status(404).json({ error: 'Indicação não encontrada.' });
+      const dados: any = snap.data() || {};
+      if (dados.origem !== 'consultor') return res.status(400).json({ error: 'Este reenvio é só para indicações feitas pela conversa do consultor.' });
+      const dono = { nome: String(dados.external_seller_name || dados.created_by_name || 'Parceiro'), email: String(dados.external_seller_email || '').toLowerCase() };
+      const base = { ...dados, client_name: String(dados.client_name || ''), client_phone: String(dados.client_phone || ''), client_location: String(dados.client_location || '') };
+      const envio = await enviarEmails(base, dono, { soGestao: true }).catch((err: any) => ({ ok: false, falhas: [String(err?.message || err).slice(0, 160)], para: '' }));
+      const iso = agora().toISOString();
+      try { await ref.update({ email_gestao_ok: !!envio?.ok, email_gestao_falhas: envio?.falhas || [], email_gestao_para: envio?.para || '', email_gestao_em: iso, email_gestao_reenviado_por: q.uid, email_gestao_reenviado_em: iso }); } catch { /* o resultado é só registro */ }
+      if (!envio?.ok) return res.status(502).json({ error: `Algum e-mail não saiu: ${(envio?.falhas || []).join(' | ') || 'erro desconhecido'}`, falhas: envio?.falhas || [] });
+      res.json({ ok: true, para: envio.para });
+    } catch {
+      if (!res.headersSent) res.status(500).json({ error: 'Não consegui reenviar o e-mail.' });
+    }
+  }
+
   // GET /api/consultor/video-arquivo?url=...&pid=...&mid=...&p=...  -> o arquivo de vídeo (até 40 MB)
   // ou ?url=...&vid=...&p=... para um vídeo da biblioteca do consultor
   // Mesmo dono do link-cliente: parceiro pelo link ou login de quem pode indicar.
@@ -648,7 +676,7 @@ export function criarRotasConsultorParceiro(deps: DepsConsultorParceiro) {
     }
   }
 
-  return { rotaLink, rotaParceiros, rotaResolver, rotaLinkCliente, rotaIndicacao, rotaRascunho, rotaVideoArquivo, donoDoToken, linkDoUsuario };
+  return { rotaLink, rotaParceiros, rotaResolver, rotaLinkCliente, rotaIndicacao, rotaRascunho, rotaReenviarEmail, rotaVideoArquivo, donoDoToken, linkDoUsuario };
 }
 
 export function registrarConsultorParceiro(app: any, deps: DepsConsultorParceiro) {
@@ -658,6 +686,7 @@ export function registrarConsultorParceiro(app: any, deps: DepsConsultorParceiro
   app.post('/api/consultor/link-cliente', r.rotaLinkCliente);
   app.post('/api/consultor/indicacao', r.rotaIndicacao);
   app.post('/api/consultor/indicacao-rascunho', r.rotaRascunho);
+  app.post('/api/consultor/indicacao/:id/reenviar-email', r.rotaReenviarEmail);
   app.get('/api/consultor/parceiros', r.rotaParceiros);
   app.get('/api/consultor/video-arquivo', r.rotaVideoArquivo);
   return r;
