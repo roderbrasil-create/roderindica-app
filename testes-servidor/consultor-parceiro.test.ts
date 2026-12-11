@@ -168,10 +168,11 @@ test('indicação pelo link do parceiro: igual à do app, no nome dele', async (
   await new Promise(s => setTimeout(s, 20));
   const avisos = Object.values(db.dados.notifications || {}) as any[];
   assert.deepEqual(avisos.map(a => a.user_uid).sort(), ['gis', 'lua']);
-  // UM e-mail para a gestão, com todos os endereços juntos, mais a confirmação do parceiro
+  // UM e-mail para CADA pessoa da gestão (6 endereços), mais a confirmação do parceiro
   const todos = emails.join(',').toLowerCase().split(',').map((e: string) => e.trim());
   assert.ok(todos.includes('carlos@gmail.com') && todos.includes('gislene@roderbrasil.com.br') && todos.includes('x@roderbrasil.com.br'));
-  assert.equal(emails.length, 2);
+  assert.ok(todos.includes('jeferson@roderbrasil.com.br') && todos.includes('luanacamargo@roderbrasil.com.br') && todos.includes('contato@roderbrasil.com.br'));
+  assert.equal(emails.length, 7);
   // toque duplo: devolve a mesma
   res = await chamar(r.rotaIndicacao, { body: corpo });
   assert.equal(res.corpo.repetida, true);

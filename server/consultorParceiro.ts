@@ -300,7 +300,7 @@ export function criarRotasConsultorParceiro(deps: DepsConsultorParceiro) {
   // Os mesmos e-mails do envio pelo app (src/services/emailService.ts): gestão e confirmação ao parceiro
   async function enviarEmails(dados: any, dono: { nome: string; email: string }) {
     if (!deps.enviarEmail) return { ok: false, falhas: ['e-mail não configurado no servidor'], para: '' };
-    const obrigatorios = ['gislene@roderbrasil.com.br', 'contato@roderbrasil.com.br', 'roderbrasil@gmail.com', 'luanacamargo@roderbrasil.com.br'];
+    const obrigatorios = ['gislene@roderbrasil.com.br', 'contato@roderbrasil.com.br', 'roderbrasil@gmail.com', 'luanacamargo@roderbrasil.com.br', 'jeferson@roderbrasil.com.br'];
     let config: any = {};
     try { const s = await db.collection('settings').doc('notifications').get(); config = s.exists ? (s.data() || {}) : {}; } catch { /* usa o padrão */ }
     const lista = String(Array.isArray(config.manager_emails) ? config.manager_emails.join(',') : (config.manager_emails || ''))
@@ -343,8 +343,11 @@ export function criarRotasConsultorParceiro(deps: DepsConsultorParceiro) {
           </div>
         </div>
       </div>`;
-    const unicos = Array.from(new Map(lista.map(e => [e.toLowerCase(), e])).values()).join(', ');
-    const envios: Promise<any>[] = [deps.enviarEmail!(unicos, assunto, html)];
+    const destinos = Array.from(new Map(lista.map(e => [e.toLowerCase(), e])).values());
+    const unicos = destinos.join(', ');
+    // um e-mail para CADA pessoa: se o servidor recusar um endereço, os outros recebem do mesmo jeito e o registro diz qual falhou
+    const nomesEnvio: string[] = [...destinos];
+    const envios: Promise<any>[] = destinos.map(e => deps.enviarEmail!(e, assunto, html));
     if (dono.email && dono.email.includes('@') && !dono.email.endsWith('@mobile.roder.com.br') && config.confirmation_partner !== false) {
       const htmlParceiro = `
         <div style="font-family: sans-serif; color: #333;">
@@ -359,10 +362,11 @@ export function criarRotasConsultorParceiro(deps: DepsConsultorParceiro) {
           <hr style="border: none; border-top: 1px solid #eee; margin: 20px 0;">
           <p style="font-size: 12px; color: #666;">Atenciosamente,<br>Equipe Roder Máquinas</p>
         </div>`;
+      nomesEnvio.push(`parceiro ${dono.email}`);
       envios.push(deps.enviarEmail(dono.email, `Confirmação de Recebimento: Sua indicação de ${dados.client_name}`, htmlParceiro));
     }
     const res = await Promise.allSettled(envios);
-    const falhas = res.map((r, i) => r.status === 'rejected' ? `${i === 0 ? 'gestão' : 'parceiro'}: ${String((r as any).reason?.message || (r as any).reason || 'erro').slice(0, 160)}` : '').filter(Boolean);
+    const falhas = res.map((r, i) => r.status === 'rejected' ? `${nomesEnvio[i] || 'destinatário'}: ${String((r as any).reason?.message || (r as any).reason || 'erro').slice(0, 160)}` : '').filter(Boolean);
     if (falhas.length) console.error('[INDICACAO] E-mail NÃO enviado:', falhas.join(' | '), '| destinatários da gestão:', unicos);
     return { ok: falhas.length === 0, falhas, para: unicos };
   }
