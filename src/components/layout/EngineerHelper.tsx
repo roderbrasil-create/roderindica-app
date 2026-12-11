@@ -11,6 +11,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import ReactMarkdown, { type Components } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { microfone } from '../../lib/microfone';
+import OndaMicrofone from './OndaMicrofone';
 import { Button } from '../ui/button';
 import { toast } from 'sonner';
 import { Product, ProductModel, StockItem } from '../../types';
@@ -5613,8 +5614,9 @@ Você poderia me detalhar os requisitos de acoplamento no trator e o funcionamen
                       <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
                       <span className="relative inline-flex rounded-full h-2 w-2 bg-red-500"></span>
                     </span>
-                    <span className="font-medium animate-pulse">Gravando...</span>
+                    <span className="font-medium">Gravando</span>
                   </div>
+                  <OndaMicrofone cor="#fca5a5" className="flex-1 min-w-0 h-5 mx-2" />
                   <Button
                     size="sm"
                     variant="destructive"
@@ -6723,8 +6725,9 @@ Você poderia me detalhar os requisitos de acoplamento no trator e o funcionamen
                           <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
                           <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-red-500"></span>
                         </span>
-                        Gravando...
+                        Gravando
                       </span>
+                      <OndaMicrofone cor="#B42318" className="flex-1 min-w-0 h-8" />
                       <button type="button" onClick={stopRecording} className="h-11 px-4 rounded-full bg-[#B42318] text-[#fff] font-extrabold text-[14px] flex items-center gap-1.5">
                         <Square className="h-3.5 w-3.5 fill-white" /> Enviar
                       </button>
