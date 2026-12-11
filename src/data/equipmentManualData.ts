@@ -174,7 +174,7 @@ export const EQUIPMENT_SPEC_TABLES: EquipmentSpecTable[] = [
     headers: ['Modelo / Equipamento', 'Tipo / Aplicação', 'Diâm. Máx. Corte', 'Profundidade Solo', 'Peso / Dentes', 'Potência / Vazão Requerida', 'Máquina Base'],
     columnWidthsPdf: [26, 26, 23, 23, 24, 32, 28],
     rows: [
-      ['FAE UML SSL VT 175', 'Triturador Hidr. Frontal', '200 mm (20 cm)', 'Superficial', '1.250 kg | 36 dentes', '130 a 200 L/min | 200-350 bar', 'Minicarregadeiras e Pás Compactas'],
+      ['FAE UML SSL VT 175', 'Triturador Hidr. Frontal', '200 mm (20 cm)', 'Superficial', '1.400 kg | 36 dentes', '120 a 200 L/min | 200-350 bar', 'Minicarregadeiras e Pás Compactas'],
       ['FAE 140 U PM 200', 'Triturador Florestal Pá', '350 mm (35 cm)', 'Superficial / Rente', '2.960 kg | 42+2 dentes', '150 a 360 L/min | 250-415 bar', 'Pás Carregadeiras (ex: Cat 930K/938K)'],
       ['Fresa FAE SSH 150', 'Fresa de Solo e Tocos', '700 mm (70 cm)', 'Até 500 mm no solo', '3.690 kg | 58 centrais + 4 laterais', '160 a 280 hp | PTO 1000 rpm', 'Tratores Agrícolas Pesados'],
       ['Fresa FAE SSH 200', 'Fresa de Solo e Tocos', '700 mm (70 cm)', 'Até 500 mm no solo', '4.850 kg | 78 centrais + 4 laterais', '200 a 360 (400) hp | PTO 1000 rpm', 'Tratores Agrícolas Pesados'],

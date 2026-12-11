@@ -2745,13 +2745,13 @@ export default function Catalog() {
               id: 'fae-uml-ssl-vt-175',
               name: 'FAE UML SSL VT 175',
               base_value: 0,
-              pdf_url: '',
+              pdf_url: '/fichas-fae/pdf/FAE-UML-SSL-VT-175.pdf',
               images: [
                 'https://roderbrasil.com.br/wp-content/webp-express/webp-images/uploads/2024/07/img-triturador-florestal-fae-uml-ssl-vt.jpg.webp'
               ],
               technical_specs: {
-                maquina_base: 'CAT 924K',
-                motor: '75 - 120 hp',
+                maquina_base: 'Pá carregadeira que atenda à vazão e à pressão',
+                motor: 'VT 110/60 cc',
                 vazao: '120 - 200 L/min',
                 pressao: '200 - 350 bar',
                 largura_trabalho: '1.820 mm',
@@ -2759,8 +2759,33 @@ export default function Catalog() {
                 peso: '1.400 kg',
                 diametro_rotor: '425 mm',
                 diametro_max_trituracao: '200 mm',
-                numero_de_dentes: '36 + 2',
+                numero_de_dentes: 'C/3: 36 + 2 | BL: 50 + 2',
                 tipo_dente: 'C/3 (Vídia) ou Lâmina BL'
+              }
+            },
+            {
+              
+            },
+            {
+              id: 'fae-dml-ssl-vt-150',
+              name: 'FAE DML SSL VT 150',
+              base_value: 0,
+              pdf_url: '/fichas-fae/pdf/FAE-DML-SSL-VT-150.pdf',
+              images: [
+                '/fichas-fae/pdf/dml-ssl-vt-150.png'
+              ],
+              technical_specs: {
+                maquina_base: 'Mini carregadeira ou carregadeira que atenda à vazão e à pressão',
+                motor: 'VT 55 cc',
+                vazao: '60 - 125 L/min',
+                pressao: '180 - 350 bar',
+                largura_trabalho: '1.480 mm',
+                largura_total: '1.732 mm',
+                peso: '730 kg',
+                diametro_rotor: '310 mm',
+                diametro_max_trituracao: '120 mm',
+                numero_de_dentes: '32',
+                tipo_dente: 'C/3/MINI (Vídea)'
               }
             },
             {
