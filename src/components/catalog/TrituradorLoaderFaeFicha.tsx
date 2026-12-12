@@ -526,7 +526,7 @@ export function TrituradorLoaderFaeFicha({ onClose, defaultModelId = 'fae-uml-ss
                         {selectedModel.name}
                       </h1>
                       <p className="text-xs text-neutral-300 font-medium max-w-xl leading-normal">
-                        Triturador e Desbastador Florestal de alto rendimento (Mulcher) acoplável na dianteira de pás carregadeiras Caterpillar de médio porte com preparação hidráulica dedicada.
+                        Triturador e Desbastador Florestal de alto rendimento (Mulcher) acoplável na dianteira de pás carregadeiras com vazão e pressão hidráulicas compatíveis e linha dedicada.
                       </p>
                     </div>
                     <div className="text-right shrink-0 z-10">
@@ -542,7 +542,7 @@ export function TrituradorLoaderFaeFicha({ onClose, defaultModelId = 'fae-uml-ss
                     <div className="text-[11px] text-slate-800 leading-normal">
                       <span className="font-extrabold text-slate-950 uppercase block mb-1">Recomendação Operacional Importante</span>
                       <p>
-                        A Roder trabalha em conformidade direta com os padrões de engenharia florestal. A montagem dos trituradores FAE em pás carregadeiras Caterpillar (como 924K, 930K ou 938K) garante aceleração hidráulica constante por conta do <strong>recurso de bloqueio do acelerador de fábrica</strong>. Isso mantém a rotação máxima do rotor, independente da velocidade de deslocamento.
+                        O que define a compatibilidade da pá carregadeira é a <strong>hidráulica</strong>: vazão e pressão dentro da faixa do triturador, em linha dedicada. Com o óleo constante, o rotor mantém a rotação de trabalho, independente da velocidade de deslocamento.
                       </p>
                     </div>
                   </div>
@@ -788,18 +788,18 @@ export function TrituradorLoaderFaeFicha({ onClose, defaultModelId = 'fae-uml-ss
                     </div>
                   </div>
 
-                  {/* CRITICAL HYDRAULIC PREPARATION REQUIREMENTS (CATERPILLAR SPECIFIC) */}
+                  {/* REQUISITOS HIDRAULICOS DA MAQUINA BASE */}
                   <div className="bg-amber-50/70 p-4.5 rounded-xl border border-amber-200/80 space-y-2.5 text-[10.5px] shadow-sm">
                     <h4 className="font-black text-amber-950 flex items-center gap-1.5 uppercase text-[11px] tracking-wider">
-                      <AlertTriangle className="h-4 w-4 text-amber-700 shrink-0" /> Requisitos de Preparação de Fábrica da Máquina Base (Caterpillar K-Series)
+                      <AlertTriangle className="h-4 w-4 text-amber-700 shrink-0" /> Requisitos Hidráulicos da Máquina Base
                     </h4>
                     <p className="text-[10.5px] text-slate-800 leading-relaxed font-semibold">
-                      Para os modelos de portadoras <strong>Caterpillar 930K ou 938K</strong>, a máquina deve obrigatoriamente ser encomendada de fábrica com a <strong>Preparação Oficial de Fábrica para Mulcher</strong>. Isso assegura os seguintes itens críticos integrados:
+                      Qualquer pá carregadeira serve, de qualquer marca, desde que entregue a <strong>vazão e a pressão</strong> indicadas na ficha do modelo. Pontos que a instalação precisa atender:
                     </p>
                     <div className="grid grid-cols-2 gap-4 text-[10px] leading-relaxed text-slate-800 font-medium">
                       <div className="space-y-1.5">
                         <p>
-                          • <strong>Bomba Dedicada:</strong> Bomba hidráulica independente de pistões e exclusiva de alto fluxo para a alimentação constante do motor do triturador Mulcher.
+                          • <strong>Linha Dedicada:</strong> Linha extra de pressão e retorno exclusiva para o motor do triturador, com a vazão e a pressão da ficha.
                         </p>
                         <p>
                           • <strong>Dreno Direto ao Tanque:</strong> Linha de dreno de carcaça dedicada ligada de forma direta ao reservatório/tanque de óleo principal, prevenindo contra-pressão de retorno.
@@ -807,10 +807,10 @@ export function TrituradorLoaderFaeFicha({ onClose, defaultModelId = 'fae-uml-ss
                       </div>
                       <div className="space-y-1.5">
                         <p>
-                          • <strong>Resfriador Reversível (Reversible Cooler):</strong> Trocador de calor autolimpante com hélice reversível para refrigeração térmica constante sob alta exigência de trabalho.
+                          • <strong>Hidrostática e Ventilador Reversível:</strong> Transmissão hidrostática e ventilador reversível do resfriador são o ideal para manter o óleo na temperatura sob trabalho contínuo.
                         </p>
                         <p>
-                          • <strong>3ª e 4ª Função de Fábrica:</strong> Terceira função com vazão High Flow para ativação do rotor e quarta função bidirecional para controle da abertura e fechamento da porta traseira.
+                          • <strong>Abertura da Tampa:</strong> Feita por válvula elétrica e caixa de comando instaladas pela Roder, sem exigir outra linha bidirecional na máquina.
                         </p>
                       </div>
                     </div>
@@ -819,16 +819,16 @@ export function TrituradorLoaderFaeFicha({ onClose, defaultModelId = 'fae-uml-ss
                   {/* DIRECTIVES AND COMPATIBILITY FOR OTHER BRANDS */}
                   <div className="bg-slate-50 border border-slate-200 rounded-xl p-4.5 space-y-2.5 text-[10.5px] shadow-sm">
                     <h4 className="font-black text-slate-950 flex items-center gap-1.5 uppercase text-[11px] tracking-wider">
-                      <AlertTriangle className="h-4 w-4 text-orange-600 shrink-0" /> Diretrizes de Compatibilidade e Restrições para Outras Marcas (Ex: Komatsu WA200, Case W20)
+                      <AlertTriangle className="h-4 w-4 text-orange-600 shrink-0" /> Diretrizes de Compatibilidade para Qualquer Marca (Ex: Komatsu WA200, Case W20)
                     </h4>
                     <div className="text-[10px] text-slate-800 leading-relaxed space-y-2 font-medium">
                       <p>
-                        As pás carregadeiras Caterpillar da série K (924K, 930K, 938K) são modelos compatíveis devido à presença das características técnicas exigidas para a alta eficiência e proteção do conjunto. Atualmente, estas são as principais opções no mercado brasileiro que apresentam essas especificações. No entanto, se surgir qualquer outra marca ou modelo de pá carregadeira que possua as mesmas características técnicas necessárias (como vazão constante de alta pressão, aceleração controlada e resfriamento ativo), a instalação será plenamente possível após uma criteriosa avaliação técnica realizada em conjunto com a área técnica do fabricante da máquina carregadeira.
+                        A compatibilidade não depende de marca nem de modelo: depende da hidráulica. Qualquer pá carregadeira que entregue a <strong>vazão e a pressão</strong> da ficha do triturador pode receber o equipamento, após avaliação técnica em conjunto com a área técnica do fabricante da máquina.
                       </p>
                       <p>
                         🛠️ <strong>Instalação em Máquinas Sem Preparação de Fábrica (Linhas Extras):</strong>
                         <br />
-                        Caso os modelos compatíveis Caterpillar (924K, 930K, 938K) não tenham vindo de fábrica com a preparação hidráulica e as linhas extras necessárias para o triturador, <strong>é sim totalmente possível realizar a instalação</strong>, desde que a máquina seja devidamente adequada. Essa preparação hidráulica crítica deve ser realizada diretamente pela concessionária ou representante autorizado Caterpillar, que dispõe das condições técnicas exigidas para executar a correta instalação de modo seguro.
+                        Se a máquina não veio de fábrica com a linha extra necessária para o triturador, <strong>é possível realizar a instalação</strong>, desde que a vazão e a pressão da máquina atendam à ficha. A preparação hidráulica deve ser feita pela concessionária ou representante autorizado da marca da máquina, que tem as condições técnicas para executá-la com segurança.
                       </p>
                       <p>
                         📞 <strong>Suporte para Preparação Hidráulica:</strong>
@@ -836,12 +836,12 @@ export function TrituradorLoaderFaeFicha({ onClose, defaultModelId = 'fae-uml-ss
                         Se a máquina do cliente não possuir a preparação necessária, o cliente ou consultor comercial pode consultar diretamente a equipe da <strong>Roder</strong> para avaliarmos se há algum parceiro especializado capaz de realizar a preparação hidráulica completa na máquina, instalando todos os componentes necessários para a perfeita implementação do triturador florestal.
                       </p>
                       <p>
-                        🚫 <strong>Incompatibilidade Absoluta com Bombas de Engrenagem:</strong>
+                        ⚠️ <strong>Vazão e Pressão Insuficientes:</strong>
                         <br />
-                        Portadoras com circuito hidráulico alimentado por <strong>bomba de engrenagens simples estão TOTALMENTE DESCARTADAS</strong> para o acoplamento de trituradores florestais Mulcher. Bombas de engrenagem simples não possuem a vazão constante e a altíssima pressão de trabalho exigidas sob esforço contínuo. Tentar instalar estes implementos em circuitos de engrenagem resulta em perda imediata de produtividade, superaquecimento severo do óleo e colapso mecânico prematuro de todo o sistema hidráulico da máquina base.
+                        Máquina que não entrega a vazão e a pressão da ficha, de forma contínua, não é indicada: o triturador perde produtividade, o óleo superaquece e o sistema hidráulico sofre. O tipo de bomba não é o critério, o que vale é o que ela entrega.
                       </p>
                       <p>
-                        Esta diretriz técnica serve de base para que o consultor técnico responda às consultas de vendedores e clientes sobre portadoras alternativas. Sem os devidos requisitos de engenharia (bomba de pistões axiais dedicados, alta pressão hidrostática, dreno direto e trocador reversível), a instalação é inviável e não recomendada.
+                        Esta diretriz serve de base para o consultor técnico responder sobre outras máquinas: primeiro vazão e pressão, depois linha dedicada, dreno direto ao tanque e, se possível, ventilador reversível.
                       </p>
                     </div>
                   </div>
