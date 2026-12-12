@@ -2775,7 +2775,7 @@ export default function Catalog() {
                 '/fichas-fae/pdf/dml-ssl-vt-150.png'
               ],
               technical_specs: {
-                maquina_base: 'Mini carregadeira ou carregadeira que atenda à vazão e à pressão',
+                maquina_base: 'Mini carregadeiras e pás carregadeiras de até 11 t, que atendam à vazão e à pressão',
                 motor: 'VT 55 cc',
                 vazao: '60 - 125 L/min',
                 pressao: '180 - 350 bar',
