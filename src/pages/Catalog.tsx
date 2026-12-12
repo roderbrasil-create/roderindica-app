@@ -2768,9 +2768,9 @@ export default function Catalog() {
             },
             {
               id: 'fae-dml-ssl-vt-150',
-              name: 'FAE DML SSL VT 150',
+              name: 'FAE DML SSLVT 150',
               base_value: 0,
-              pdf_url: '/fichas-fae/pdf/FAE-DML-SSL-VT-150.pdf',
+              pdf_url: '/fichas-fae/pdf/FAE-DML-SSLVT-150.pdf',
               images: [
                 '/fichas-fae/pdf/dml-ssl-vt-150.png'
               ],
