@@ -131,8 +131,8 @@ export function TrituradorLoaderFaeFicha({ onClose, defaultModelId = 'fae-uml-ss
     'fae-uml-ssl-vt-175': {
       name: 'FAE UML SSL VT 175',
       specs: {
-        maquina_base: 'Caterpillar 924K',
-        motor_hp: '75 - 120 hp',
+        maquina_base: 'Pá carregadeira com vazão e pressão compatíveis',
+        motor_hp: 'Vale a vazão e a pressão, não a potência',
         vazao_lmin: '120 - 200 L/min (High Flow)',
         pressao_bar: '200 - 350 bar',
         largura_trabalho_mm: '1.820 mm (1,82 m)',
