@@ -1822,6 +1822,16 @@ export default function EngineerHelper({ isFullPage = false }: { isFullPage?: bo
     }));
   };
 
+  // Safari/iPhone: a primeira captura de uma folha sai com as fotos em branco (aparecia na tela, mas a imagem
+  // salva na galeria vinha só com a moldura vazia). Duas capturas descartáveis aquecem o motor antes da final.
+  const fotografarFolha = async (element: HTMLElement, options: Parameters<typeof toPng>[1]) => {
+    await embutirImagensDaFolha(element);
+    for (let k = 0; k < 2; k++) {
+      try { await toPng(element, { ...options, pixelRatio: 1 }); } catch { /* o aquecimento é só um reforço */ }
+    }
+    return toPng(element, options);
+  };
+
   // No computador o botão é só baixar direto (o "compartilhar" do Windows/Mac abre uma caixa de programas
   // e o WhatsApp Web abria em outra aba); o compartilhar fica só no celular
   const ehCelularFolha = typeof navigator !== 'undefined' &&
@@ -1854,8 +1864,7 @@ export default function EngineerHelper({ isFullPage = false }: { isFullPage?: bo
     if (!element) return;
     const toastId = toast.loading('Gerando a imagem da folha...');
     try {
-      await embutirImagensDaFolha(element);
-      const dataUrl = await toPng(element, { quality: 1.0, pixelRatio: 2, backgroundColor: '#ffffff', style: { width: '794px', maxWidth: 'none', zoom: '1', transform: 'scale(1)', transformOrigin: 'top left' } });
+      const dataUrl = await fotografarFolha(element, { quality: 1.0, pixelRatio: 2, backgroundColor: '#ffffff', style: { width: '794px', maxWidth: 'none', zoom: '1', transform: 'scale(1)', transformOrigin: 'top left' } });
       const blob = await (await fetch(dataUrl)).blob();
       const nome = `Folha_Tecnica_Roder_${new Date().toISOString().slice(0, 10)}.png`;
       const arquivo = new File([blob], nome, { type: 'image/png' });
@@ -1919,8 +1928,7 @@ export default function EngineerHelper({ isFullPage = false }: { isFullPage?: bo
         }
       };
 
-      await embutirImagensDaFolha(element);
-      const dataUrl = await toPng(element, options);
+      const dataUrl = await fotografarFolha(element, options);
       const fileName = `Relatorio_Tecnico_Roder_${new Date().toISOString().slice(0, 10)}.png`;
 
       // Web Share API support for iOS Safari / Android Chrome (allows native "Salvar em Fotos" / "Salvar Imagem")
@@ -1975,8 +1983,7 @@ export default function EngineerHelper({ isFullPage = false }: { isFullPage?: bo
         }
       };
 
-      await embutirImagensDaFolha(element);
-      const dataUrl = await toPng(element, options);
+      const dataUrl = await fotografarFolha(element, options);
       const fileName = `Relatorio_Tecnico_Roder_${new Date().toISOString().slice(0, 10)}.pdf`;
 
       const pdf = new jsPDF({

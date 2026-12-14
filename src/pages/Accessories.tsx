@@ -149,14 +149,19 @@ const seedMissingAccessories = async (existing: Accessory[]) => {
   }
 };
 
+// Códigos que já foram cadastrados nesta sessão: a lista recarrega várias vezes por segundo e, sem esta
+// memória, o mesmo kit (ex.: 9000.9000.9057) era cadastrado de novo antes de aparecer na lista, ficando duplicado
+const KITS_JA_SEMEADOS = new Set<string>();
+
 const seedMissingKits = async (existing: InstallationKit[]) => {
   if ((window as any).isSeedingKits) return;
   (window as any).isSeedingKits = true;
 
   try {
     const toSeed = DEFAULT_KITS.filter(defaultKit => {
-      return !existing.some(fk => fk.code === defaultKit.code);
+      return !KITS_JA_SEMEADOS.has(defaultKit.code) && !existing.some(fk => fk.code === defaultKit.code);
     });
+    toSeed.forEach(k => KITS_JA_SEMEADOS.add(k.code));
 
     if (toSeed.length > 0) {
       console.log(`Seeding ${toSeed.length} missing default kits to Firestore...`);
@@ -341,7 +346,14 @@ export default function Accessories() {
 
   const filteredKits = useMemo(() => {
     // kit sem foto cadastrada usa a foto padrão (hoje só o 9050, o recorte do esquema); a foto subida depois sempre vale mais
-    return kits
+    // um código só aparece uma vez: se já houver cópia no banco, fica a que tem foto ou mais itens na composição
+    const porCodigo = new Map<string, InstallationKit>();
+    for (const kit of kits) {
+      const atual = porCodigo.get(kit.code);
+      const pesa = (k: InstallationKit) => (k.photo_url ? 1000 : 0) + ((k as any).items?.length || 0);
+      if (!atual || pesa(kit) > pesa(atual)) porCodigo.set(kit.code, kit);
+    }
+    return Array.from(porCodigo.values())
       .filter(kit => buscaCombina([kit.code, kit.description], kitSearch))
       .map(kit => (kit.photo_url || !fotoPadraoDoKit(kit.code)) ? kit : { ...kit, photo_url: fotoPadraoDoKit(kit.code) });
   }, [kits, kitSearch]);
