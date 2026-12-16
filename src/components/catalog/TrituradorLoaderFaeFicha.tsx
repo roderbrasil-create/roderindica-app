@@ -144,11 +144,27 @@ export function TrituradorLoaderFaeFicha({ onClose, defaultModelId = 'fae-uml-ss
         dentes_bl: '50 + 2 dentes tipo Lâmina BL + C/3/SS'
       }
     },
+    'fae-dml-ssl-vt-150': {
+      name: 'FAE DML SSLVT 150',
+      specs: {
+        maquina_base: 'Mini carregadeira ou pá carregadeira com vazão e pressão compatíveis',
+        motor_hp: 'Vale a vazão e a pressão, não a potência',
+        vazao_lmin: '60 - 125 L/min',
+        pressao_bar: '180 - 350 bar',
+        largura_trabalho_mm: '1.480 mm (1,48 m)',
+        largura_total_mm: '1.732 mm (1,73 m)',
+        peso_kg: '730 kg',
+        diametro_rotor_mm: '310 mm',
+        diametro_max_trituracao_mm: '120 mm',
+        dentes_c3: '32 dentes tipo C/3/MINI',
+        dentes_bl: 'Não se aplica'
+      }
+    },
     'fae-140-u-pm-200': {
       name: 'FAE 140 U PM 200',
       specs: {
-        maquina_base: 'Caterpillar 930K / 938K',
-        motor_hp: '180 - 300 hp',
+        maquina_base: 'Pá carregadeira com vazão e pressão compatíveis',
+        motor_hp: 'Vale a vazão e a pressão, não a potência',
         vazao_lmin: '150 - 360 L/min (High Flow Dedicada)',
         pressao_bar: '250 - 415 bar',
         largura_trabalho_mm: '2.064 mm (2,06 m)',
@@ -167,13 +183,14 @@ export function TrituradorLoaderFaeFicha({ onClose, defaultModelId = 'fae-uml-ss
   // Persistent custom loader images (Loader with shredder)
   const [customLoaderImages, setCustomLoaderImages] = useState<Record<string, string>>(() => {
     try {
-      const saved = localStorage.getItem('fae_loader_custom_loader_images_v2');
+      const saved = localStorage.getItem('fae_loader_custom_loader_images_v3');
       if (saved) return JSON.parse(saved);
     } catch (e) {
       console.error(e);
     }
     return {
       'fae-uml-ssl-vt-175': 'https://roderbrasil.com.br/wp-content/webp-express/webp-images/uploads/2024/07/img-triturador-florestal-fae-uml-ssl-vt.jpg.webp',
+      'fae-dml-ssl-vt-150': '/fichas-fae/pdf/dml-ssl-vt-150.png',
       'fae-140-u-pm-200': 'https://roderbrasil.com.br/wp-content/webp-express/webp-images/uploads/2024/07/img-triturador-florestal-cat-930.jpg.webp'
     };
   });
@@ -181,13 +198,14 @@ export function TrituradorLoaderFaeFicha({ onClose, defaultModelId = 'fae-uml-ss
   // Persistent custom shredder images (Shredder only)
   const [customShredderImages, setCustomShredderImages] = useState<Record<string, string>>(() => {
     try {
-      const saved = localStorage.getItem('fae_loader_custom_shredder_images_v2');
+      const saved = localStorage.getItem('fae_loader_custom_shredder_images_v3');
       if (saved) return JSON.parse(saved);
     } catch (e) {
       console.error(e);
     }
     return {
       'fae-uml-ssl-vt-175': 'https://roderbrasil.com.br/wp-content/webp-express/webp-images/uploads/2024/07/img-triturador-florestal-fae-uml-ssl-vt.jpg.webp',
+      'fae-dml-ssl-vt-150': '/fichas-fae/pdf/dml-ssl-vt-150.png',
       'fae-140-u-pm-200': 'https://roderbrasil.com.br/wp-content/webp-express/webp-images/uploads/2024/07/img-triturador-florestal-cat-930.jpg.webp'
     };
   });
@@ -195,13 +213,14 @@ export function TrituradorLoaderFaeFicha({ onClose, defaultModelId = 'fae-uml-ss
   // Persistent custom tooth C3 images
   const [customToothC3Images, setCustomToothC3Images] = useState<Record<string, string>>(() => {
     try {
-      const saved = localStorage.getItem('fae_loader_custom_tooth_c3_images_v2');
+      const saved = localStorage.getItem('fae_loader_custom_tooth_c3_images_v3');
       if (saved) return JSON.parse(saved);
     } catch (e) {
       console.error(e);
     }
     return {
       'fae-uml-ssl-vt-175': 'https://roderbrasil.com.br/wp-content/webp-express/webp-images/uploads/2024/07/img-triturador-florestal-fae-uml-ssl-vt.jpg.webp',
+      'fae-dml-ssl-vt-150': '/fichas-fae/pdf/dml-ssl-vt-150.png',
       'fae-140-u-pm-200': 'https://roderbrasil.com.br/wp-content/webp-express/webp-images/uploads/2024/07/img-triturador-florestal-cat-930.jpg.webp'
     };
   });
@@ -209,13 +228,14 @@ export function TrituradorLoaderFaeFicha({ onClose, defaultModelId = 'fae-uml-ss
   // Persistent custom tooth BL images
   const [customToothBLImages, setCustomToothBLImages] = useState<Record<string, string>>(() => {
     try {
-      const saved = localStorage.getItem('fae_loader_custom_tooth_bl_images_v2');
+      const saved = localStorage.getItem('fae_loader_custom_tooth_bl_images_v3');
       if (saved) return JSON.parse(saved);
     } catch (e) {
       console.error(e);
     }
     return {
       'fae-uml-ssl-vt-175': 'https://roderbrasil.com.br/wp-content/webp-express/webp-images/uploads/2024/07/img-triturador-florestal-fae-uml-ssl-vt.jpg.webp',
+      'fae-dml-ssl-vt-150': '/fichas-fae/pdf/dml-ssl-vt-150.png',
       'fae-140-u-pm-200': 'https://roderbrasil.com.br/wp-content/webp-express/webp-images/uploads/2024/07/img-triturador-florestal-cat-930.jpg.webp'
     };
   });
@@ -223,106 +243,110 @@ export function TrituradorLoaderFaeFicha({ onClose, defaultModelId = 'fae-uml-ss
   // Zoom states for editable images
   const [loaderZoom, setLoaderZoom] = useState<Record<string, number>>(() => {
     try {
-      const saved = localStorage.getItem('fae_loader_loader_zoom_v2');
+      const saved = localStorage.getItem('fae_loader_loader_zoom_v3');
       if (saved) return JSON.parse(saved);
     } catch (e) {}
-    return { 'fae-uml-ssl-vt-175': 100, 'fae-140-u-pm-200': 100 };
+    return { 'fae-uml-ssl-vt-175': 100, 'fae-dml-ssl-vt-150': 100, 'fae-140-u-pm-200': 100 };
   });
 
   const [shredderZoom, setShredderZoom] = useState<Record<string, number>>(() => {
     try {
-      const saved = localStorage.getItem('fae_loader_shredder_zoom_v2');
+      const saved = localStorage.getItem('fae_loader_shredder_zoom_v3');
       if (saved) return JSON.parse(saved);
     } catch (e) {}
-    return { 'fae-uml-ssl-vt-175': 100, 'fae-140-u-pm-200': 100 };
+    return { 'fae-uml-ssl-vt-175': 100, 'fae-dml-ssl-vt-150': 100, 'fae-140-u-pm-200': 100 };
   });
 
   const [toothC3Zoom, setToothC3Zoom] = useState<Record<string, number>>(() => {
     try {
-      const saved = localStorage.getItem('fae_loader_tooth_c3_zoom_v2');
+      const saved = localStorage.getItem('fae_loader_tooth_c3_zoom_v3');
       if (saved) return JSON.parse(saved);
     } catch (e) {}
-    return { 'fae-uml-ssl-vt-175': 100, 'fae-140-u-pm-200': 100 };
+    return { 'fae-uml-ssl-vt-175': 100, 'fae-dml-ssl-vt-150': 100, 'fae-140-u-pm-200': 100 };
   });
 
   const [toothBLZoom, setToothBLZoom] = useState<Record<string, number>>(() => {
     try {
-      const saved = localStorage.getItem('fae_loader_tooth_bl_zoom_v2');
+      const saved = localStorage.getItem('fae_loader_tooth_bl_zoom_v3');
       if (saved) return JSON.parse(saved);
     } catch (e) {}
-    return { 'fae-uml-ssl-vt-175': 100, 'fae-140-u-pm-200': 100 };
+    return { 'fae-uml-ssl-vt-175': 100, 'fae-dml-ssl-vt-150': 100, 'fae-140-u-pm-200': 100 };
   });
 
   // Sync to localStorage
   useEffect(() => {
     try {
-      localStorage.setItem('fae_loader_custom_loader_images_v2', JSON.stringify(customLoaderImages));
+      localStorage.setItem('fae_loader_custom_loader_images_v3', JSON.stringify(customLoaderImages));
     } catch (e) {}
   }, [customLoaderImages]);
 
   useEffect(() => {
     try {
-      localStorage.setItem('fae_loader_custom_shredder_images_v2', JSON.stringify(customShredderImages));
+      localStorage.setItem('fae_loader_custom_shredder_images_v3', JSON.stringify(customShredderImages));
     } catch (e) {}
   }, [customShredderImages]);
 
   useEffect(() => {
     try {
-      localStorage.setItem('fae_loader_custom_tooth_c3_images_v2', JSON.stringify(customToothC3Images));
+      localStorage.setItem('fae_loader_custom_tooth_c3_images_v3', JSON.stringify(customToothC3Images));
     } catch (e) {}
   }, [customToothC3Images]);
 
   useEffect(() => {
     try {
-      localStorage.setItem('fae_loader_custom_tooth_bl_images_v2', JSON.stringify(customToothBLImages));
+      localStorage.setItem('fae_loader_custom_tooth_bl_images_v3', JSON.stringify(customToothBLImages));
     } catch (e) {}
   }, [customToothBLImages]);
 
   useEffect(() => {
     try {
-      localStorage.setItem('fae_loader_loader_zoom_v2', JSON.stringify(loaderZoom));
+      localStorage.setItem('fae_loader_loader_zoom_v3', JSON.stringify(loaderZoom));
     } catch (e) {}
   }, [loaderZoom]);
 
   useEffect(() => {
     try {
-      localStorage.setItem('fae_loader_shredder_zoom_v2', JSON.stringify(shredderZoom));
+      localStorage.setItem('fae_loader_shredder_zoom_v3', JSON.stringify(shredderZoom));
     } catch (e) {}
   }, [shredderZoom]);
 
   useEffect(() => {
     try {
-      localStorage.setItem('fae_loader_tooth_c3_zoom_v2', JSON.stringify(toothC3Zoom));
+      localStorage.setItem('fae_loader_tooth_c3_zoom_v3', JSON.stringify(toothC3Zoom));
     } catch (e) {}
   }, [toothC3Zoom]);
 
   useEffect(() => {
     try {
-      localStorage.setItem('fae_loader_tooth_bl_zoom_v2', JSON.stringify(toothBLZoom));
+      localStorage.setItem('fae_loader_tooth_bl_zoom_v3', JSON.stringify(toothBLZoom));
     } catch (e) {}
   }, [toothBLZoom]);
 
   const handleResetToDefault = () => {
     setCustomLoaderImages({
       'fae-uml-ssl-vt-175': 'https://roderbrasil.com.br/wp-content/webp-express/webp-images/uploads/2024/07/img-triturador-florestal-fae-uml-ssl-vt.jpg.webp',
+      'fae-dml-ssl-vt-150': '/fichas-fae/pdf/dml-ssl-vt-150.png',
       'fae-140-u-pm-200': 'https://roderbrasil.com.br/wp-content/webp-express/webp-images/uploads/2024/07/img-triturador-florestal-cat-930.jpg.webp'
     });
     setCustomShredderImages({
       'fae-uml-ssl-vt-175': 'https://roderbrasil.com.br/wp-content/webp-express/webp-images/uploads/2024/07/img-triturador-florestal-fae-uml-ssl-vt.jpg.webp',
+      'fae-dml-ssl-vt-150': '/fichas-fae/pdf/dml-ssl-vt-150.png',
       'fae-140-u-pm-200': 'https://roderbrasil.com.br/wp-content/webp-express/webp-images/uploads/2024/07/img-triturador-florestal-cat-930.jpg.webp'
     });
     setCustomToothC3Images({
       'fae-uml-ssl-vt-175': 'https://roderbrasil.com.br/wp-content/webp-express/webp-images/uploads/2024/07/img-triturador-florestal-fae-uml-ssl-vt.jpg.webp',
+      'fae-dml-ssl-vt-150': '/fichas-fae/pdf/dml-ssl-vt-150.png',
       'fae-140-u-pm-200': 'https://roderbrasil.com.br/wp-content/webp-express/webp-images/uploads/2024/07/img-triturador-florestal-cat-930.jpg.webp'
     });
     setCustomToothBLImages({
       'fae-uml-ssl-vt-175': 'https://roderbrasil.com.br/wp-content/webp-express/webp-images/uploads/2024/07/img-triturador-florestal-fae-uml-ssl-vt.jpg.webp',
+      'fae-dml-ssl-vt-150': '/fichas-fae/pdf/dml-ssl-vt-150.png',
       'fae-140-u-pm-200': 'https://roderbrasil.com.br/wp-content/webp-express/webp-images/uploads/2024/07/img-triturador-florestal-cat-930.jpg.webp'
     });
-    setLoaderZoom({ 'fae-uml-ssl-vt-175': 100, 'fae-140-u-pm-200': 100 });
-    setShredderZoom({ 'fae-uml-ssl-vt-175': 100, 'fae-140-u-pm-200': 100 });
-    setToothC3Zoom({ 'fae-uml-ssl-vt-175': 100, 'fae-140-u-pm-200': 100 });
-    setToothBLZoom({ 'fae-uml-ssl-vt-175': 100, 'fae-140-u-pm-200': 100 });
+    setLoaderZoom({ 'fae-uml-ssl-vt-175': 100, 'fae-dml-ssl-vt-150': 100, 'fae-140-u-pm-200': 100 });
+    setShredderZoom({ 'fae-uml-ssl-vt-175': 100, 'fae-dml-ssl-vt-150': 100, 'fae-140-u-pm-200': 100 });
+    setToothC3Zoom({ 'fae-uml-ssl-vt-175': 100, 'fae-dml-ssl-vt-150': 100, 'fae-140-u-pm-200': 100 });
+    setToothBLZoom({ 'fae-uml-ssl-vt-175': 100, 'fae-dml-ssl-vt-150': 100, 'fae-140-u-pm-200': 100 });
     toast.success("Imagens redefinidas para o padrão original!");
   };
   const exportToPdf = async (modo: 'baixar' | 'enviar' = 'baixar') => {

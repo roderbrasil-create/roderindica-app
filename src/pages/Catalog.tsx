@@ -2733,7 +2733,7 @@ export default function Catalog() {
         
         const trituradorLoaderData = {
           name: 'Triturador / Desbastador FAE p/ Pá Carregadeira',
-          description: 'O Triturador/Desbastador Florestal FAE para Pás Carregadeiras (Mulcher) é um equipamento de alta performance desenvolvido para trabalhos pesados de manejo florestal, limpeza de áreas e trituração de restos vegetais. Compatível com os modelos de pás carregadeiras Caterpillar equipadas com preparação original de fábrica para Mulcher.',
+          description: 'O Triturador/Desbastador Florestal FAE para Pás Carregadeiras (Mulcher) é um equipamento de alta performance desenvolvido para trabalhos pesados de manejo florestal, limpeza de áreas e trituração de restos vegetais. A compatibilidade é definida pela vazão e pela pressão hidráulicas disponíveis na máquina, e não pela marca ou modelo da pá carregadeira.',
           category: 'Triturador Florestal',
           image_url: 'https://roderbrasil.com.br/wp-content/webp-express/webp-images/uploads/2024/07/img-triturador-florestal-fae-uml-ssl-vt.jpg.webp',
           video_url: '',
@@ -2762,9 +2762,6 @@ export default function Catalog() {
                 numero_de_dentes: 'C/3: 36 + 2 | BL: 50 + 2',
                 tipo_dente: 'C/3 (Vídia) ou Lâmina BL'
               }
-            },
-            {
-              
             },
             {
               id: 'fae-dml-ssl-vt-150',
@@ -2797,8 +2794,8 @@ export default function Catalog() {
                 'https://roderbrasil.com.br/wp-content/webp-express/webp-images/uploads/2024/07/img-triturador-florestal-cat-930.jpg.webp'
               ],
               technical_specs: {
-                maquina_base: 'CAT 930K / 938K',
-                motor: '180 - 300 hp',
+                maquina_base: 'Pá carregadeira que atenda à vazão e à pressão',
+                motor: 'Vale a vazão e a pressão, não a potência',
                 vazao: '150 - 360 L/min',
                 pressao: '250 - 415 bar',
                 largura_trabalho: '2.064 mm',
@@ -3931,7 +3928,9 @@ export default function Catalog() {
       return (s.includes('triturador') && (s.includes('pá carregadeira') || s.includes('pa carregadeira') || s.includes('carregadeira') || s.includes('loader'))) ||
              s.includes('uml-ssl-vt') || s.includes('uml ssl vt') || s.includes('140 u pm') || s.includes('140-u-pm') || s.includes('uml_ssl_vt') || s.includes('140_u_pm');
     };
-    const isLoaderTriturador = containsLoaderTriturador(lowerUrl) || 
+    // UML SSL VT 175 e DML SSLVT 150 têm ficha nova (PDF no padrão atual): abrem o PDF, não o visualizador antigo
+    const modeloComFichaNova = /(uml|dml)[\s_-]*ssl/.test(`${lowerModelName} ${lowerUrl}`);
+    const isLoaderTriturador = !modeloComFichaNova && (containsLoaderTriturador(lowerUrl) ||
                                containsLoaderTriturador(lowerModelName) || 
                                containsLoaderTriturador(lowerViewingName) || 
                                containsLoaderTriturador(lowerSelectedName) ||
@@ -3939,7 +3938,7 @@ export default function Catalog() {
                                containsLoaderTriturador(lowerContextCategory) ||
                                containsLoaderTriturador(lowerContextDesc) ||
                                containsLoaderTriturador(lowerContextPdfUrl) ||
-                               (productContext?.id && (productContext.id.toLowerCase().includes('loader') || productContext.id.toLowerCase().includes('triturador_loader') || productContext.id.toLowerCase().includes('uml-ssl-vt') || productContext.id.toLowerCase().includes('140-u-pm')));
+                               (productContext?.id && (productContext.id.toLowerCase().includes('loader') || productContext.id.toLowerCase().includes('triturador_loader') || productContext.id.toLowerCase().includes('uml-ssl-vt') || productContext.id.toLowerCase().includes('140-u-pm'))));
 
     if (isLoaderTriturador) {
       if (selectedProductModels) {
@@ -3955,6 +3954,8 @@ export default function Catalog() {
         const lower = targetModelName.toLowerCase();
         if (lower.includes('140') || lower.includes('pm 200') || lower.includes('200')) {
           setTrituradorLoaderFaeDefaultModel('fae-140-u-pm-200');
+        } else if (lower.includes('dml')) {
+          setTrituradorLoaderFaeDefaultModel('fae-dml-ssl-vt-150');
         } else {
           setTrituradorLoaderFaeDefaultModel('fae-uml-ssl-vt-175');
         }
