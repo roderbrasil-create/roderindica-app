@@ -2789,7 +2789,7 @@ export default function Catalog() {
               id: 'fae-140-u-pm-200',
               name: 'FAE 140 U PM 200',
               base_value: 0,
-              pdf_url: '',
+              pdf_url: '/fichas-fae/pdf/FAE-140U-PM200.pdf',
               images: [
                 'https://roderbrasil.com.br/wp-content/webp-express/webp-images/uploads/2024/07/img-triturador-florestal-cat-930.jpg.webp'
               ],
@@ -3929,7 +3929,7 @@ export default function Catalog() {
              s.includes('uml-ssl-vt') || s.includes('uml ssl vt') || s.includes('140 u pm') || s.includes('140-u-pm') || s.includes('uml_ssl_vt') || s.includes('140_u_pm');
     };
     // UML SSL VT 175 e DML SSLVT 150 têm ficha nova (PDF no padrão atual): abrem o PDF, não o visualizador antigo
-    const modeloComFichaNova = /(uml|dml)[\s_-]*ssl/.test(`${lowerModelName} ${lowerUrl}`);
+    const modeloComFichaNova = /((uml|dml)[\s_-]*ssl|140[\s_-]*u[\s_-]*pm)/.test(`${lowerModelName} ${lowerUrl}`);
     const isLoaderTriturador = !modeloComFichaNova && (containsLoaderTriturador(lowerUrl) ||
                                containsLoaderTriturador(lowerModelName) || 
                                containsLoaderTriturador(lowerViewingName) || 
