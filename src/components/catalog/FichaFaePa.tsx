@@ -44,7 +44,7 @@ export const FICHAS_FAE_PA: Record<ChaveFichaFaePa, Def> = {
   },
 };
 
-const ORDEM: ChaveFichaFaePa[] = ['geral', 'uml', 'dml', '140u'];
+const ORDEM: ChaveFichaFaePa[] = ['geral', 'dml', 'uml', '140u'];
 
 // Decide a ficha pelo nome do modelo; sem modelo reconhecido devolve null (o card principal abre a geral)
 export function chaveFichaFaePa(texto?: string | null): ChaveFichaFaePa | null {

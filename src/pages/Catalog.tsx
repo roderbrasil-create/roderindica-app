@@ -1452,7 +1452,7 @@ export default function Catalog() {
           addTrituradorFAELoader();
         } else if (trituradorLoaderFae?.is_blocked) {
           updateDoc(doc(db, 'products', trituradorLoaderFae.id), { is_blocked: false });
-        } else if (trituradorLoaderFae && (trituradorLoaderFae as any).ficha_versao !== "2026-12-17" && (isAdmin || isManager)) {
+        } else if (trituradorLoaderFae && (trituradorLoaderFae as any).ficha_versao !== "2026-12-18" && (isAdmin || isManager)) {
           // Cadastro antigo (sem o DML e sem as fichas novas): atualiza uma vez, por quem pode gravar
           addTrituradorFAELoader();
         }
@@ -2744,31 +2744,9 @@ export default function Catalog() {
           video_url: '',
           pdf_url: '',
           is_blocked: false,
-          ficha_versao: '2026-12-17',
+          ficha_versao: '2026-12-18',
           created_at: snap.empty ? new Date().toISOString() : (snap.docs[0].data() as any).created_at,
           models: [
-            {
-              id: 'fae-uml-ssl-vt-175',
-              name: 'FAE UML SSL VT 175',
-              base_value: 0,
-              pdf_url: '/fichas-fae/pdf/FAE-UML-SSL-VT-175.pdf',
-              images: [
-                'https://roderbrasil.com.br/wp-content/webp-express/webp-images/uploads/2024/07/img-triturador-florestal-fae-uml-ssl-vt.jpg.webp'
-              ],
-              technical_specs: {
-                maquina_base: 'Pá carregadeira que atenda à vazão e à pressão',
-                motor: 'VT 110/60 cc',
-                vazao: '120 - 200 L/min',
-                pressao: '200 - 350 bar',
-                largura_trabalho: '1.820 mm',
-                largura_total: '2.120 mm',
-                peso: '1.400 kg',
-                diametro_rotor: '425 mm',
-                diametro_max_trituracao: '200 mm',
-                numero_de_dentes: 'C/3: 36 + 2 | BL: 50 + 2',
-                tipo_dente: 'C/3 (Vídia) ou Lâmina BL'
-              }
-            },
             {
               id: 'fae-dml-ssl-vt-150',
               name: 'FAE DML SSLVT 150',
@@ -2778,7 +2756,8 @@ export default function Catalog() {
                 '/fichas-fae/pdf/dml-ssl-vt-150.png'
               ],
               technical_specs: {
-                maquina_base: 'Mini carregadeiras e pás carregadeiras de até 11 t, que atendam à vazão e à pressão',
+                maquina_base: 'Mini carregadeira e pá carregadeira de até 11 t, que atendam à vazão e à pressão',
+                observacao: 'Atenção à vazão e à pressão necessárias. A máquina precisa ter as linhas hidráulicas auxiliares correspondentes. Envie a ficha à concessionária da máquina para validar a necessidade hidráulica (vazão, pressão e resfriador hidráulico) e preparar a máquina.',
                 motor: 'VT 55 cc',
                 vazao: '60 - 125 L/min',
                 pressao: '180 - 350 bar',
@@ -2792,6 +2771,29 @@ export default function Catalog() {
               }
             },
             {
+              id: 'fae-uml-ssl-vt-175',
+              name: 'FAE UML SSL VT 175',
+              base_value: 0,
+              pdf_url: '/fichas-fae/pdf/FAE-UML-SSL-VT-175.pdf',
+              images: [
+                'https://roderbrasil.com.br/wp-content/webp-express/webp-images/uploads/2024/07/img-triturador-florestal-fae-uml-ssl-vt.jpg.webp'
+              ],
+              technical_specs: {
+                maquina_base: 'De 9 a 14 t, que atenda à vazão e à pressão',
+                observacao: 'Atenção à vazão e à pressão necessárias. A máquina precisa ter as linhas hidráulicas auxiliares correspondentes. Envie a ficha à concessionária da máquina para validar a necessidade hidráulica (vazão, pressão e resfriador hidráulico) e preparar a máquina.',
+                motor: 'VT 110/60 cc',
+                vazao: '120 - 200 L/min',
+                pressao: '200 - 350 bar',
+                largura_trabalho: '1.820 mm',
+                largura_total: '2.120 mm',
+                peso: '1.400 kg',
+                diametro_rotor: '425 mm',
+                diametro_max_trituracao: '200 mm',
+                numero_de_dentes: 'C/3: 36 + 2 | BL: 50 + 2',
+                tipo_dente: 'C/3 (Vídia) ou Lâmina BL'
+              }
+            },
+            {
               id: 'fae-140-u-pm-200',
               name: 'FAE 140 U PM 200',
               base_value: 0,
@@ -2800,7 +2802,8 @@ export default function Catalog() {
                 'https://roderbrasil.com.br/wp-content/webp-express/webp-images/uploads/2024/07/img-triturador-florestal-cat-930.jpg.webp'
               ],
               technical_specs: {
-                maquina_base: 'Pá carregadeira que atenda à vazão e à pressão',
+                maquina_base: 'Pá carregadeira de fluxo bem alto e feller buncher, que atendam à vazão e à pressão',
+                observacao: 'Atenção à vazão e à pressão necessárias. A máquina precisa ter as linhas hidráulicas auxiliares correspondentes. Envie a ficha à concessionária da máquina para validar a necessidade hidráulica (vazão, pressão e resfriador hidráulico) e preparar a máquina.',
                 motor: 'Vale a vazão e a pressão, não a potência',
                 vazao: '150 - 360 L/min',
                 pressao: '250 - 415 bar',
@@ -4924,7 +4927,7 @@ export default function Catalog() {
                         ];
               const linhas = Object.entries(todasSpecs)
                 .filter(([key, value]) => {
-                  if (key.toLowerCase() === 'maquina_base') return false;
+                  if (key.toLowerCase() === 'maquina_base' || key.toLowerCase() === 'observacao') return false;
                   if (viewingGallery?.name === 'Mini Skidder') {
                     const excluded = ['diametro_corte', 'sabre', 'corrente', 'motor', 'peso_operacional'];
                     if (excluded.some(ex => key.toLowerCase().includes(ex))) return false;
@@ -5008,6 +5011,11 @@ export default function Catalog() {
                         <p className="!text-[10px] md:!text-xs font-bold uppercase tracking-widest text-slate-500 leading-none">{ehPa && !baseTrator ? 'Pá carregadeira' : (baseTrator ? 'Trator' : 'Máquina base')}</p>
                         <p className="!text-base md:!text-xl font-black text-primary leading-tight mt-0.5 break-words">{maquinaBase}</p>
                       </div>
+                    )}
+                    {todasSpecs.observacao && (
+                      <p className="mt-2 !text-[11px] md:!text-sm leading-snug text-slate-600 border-l-2 border-amber-400 pl-2">
+                        <span className="font-bold">Observação:</span> {String(todasSpecs.observacao)}
+                      </p>
                     )}
                     {/* Vídeo fora da foto: em cima dela tampava o equipamento */}
                     {model.video_url && (
