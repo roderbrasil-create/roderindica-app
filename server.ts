@@ -5669,7 +5669,8 @@ Extraia SOMENTE o que está escrito ou dito. Se uma informação não aparece, d
       dow = tempParts.dayOfWeek;
     } while (dow === 0 || dow === 6);
     
-    return createBrtDate(cur.year, cur.month, cur.day, 7, 0);
+    // Nova escala a partir de 04/01/2027: o expediente abre às 7h30
+    return createBrtDate(cur.year, cur.month, cur.day, 7, 30);
   }
 
   function calculateSlaExpiration(createdAtInput: Date | string | number, slaHours: number = 4): Date {
@@ -5687,8 +5688,8 @@ Extraia SOMENTE o que está escrito ou dito. Se uma informação não aparece, d
         continue;
       }
 
-      if (parts.hour < 7) {
-        current = createBrtDate(parts.year, parts.month, parts.day, 7, 0);
+      if (parts.hour < 7 || (parts.hour === 7 && parts.minute < 30)) {
+        current = createBrtDate(parts.year, parts.month, parts.day, 7, 30);
         continue;
       }
 
@@ -5728,7 +5729,7 @@ Extraia SOMENTE o que está escrito ou dito. Se uma informação não aparece, d
       // Férias coletivas (Jeferson, 17/12/2026): até a volta, em 04/01/2027, ninguém trabalha, então
       // nenhuma indicação vai sozinha para vendedora. Ficam na triagem; se a Gislene quiser atender
       // ou triar de férias, ela encaminha à mão. O relógio das 4 horas úteis só começa na volta.
-      const VOLTA_FERIAS_COLETIVAS = new Date('2027-01-04T07:00:00-03:00');
+      const VOLTA_FERIAS_COLETIVAS = new Date('2027-01-04T07:30:00-03:00');
       if (now < VOLTA_FERIAS_COLETIVAS) {
         console.log("[Schedule] Férias coletivas até 04/01/2027: distribuição automática pausada.");
         return;
