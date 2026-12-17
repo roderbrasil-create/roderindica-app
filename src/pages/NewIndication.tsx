@@ -754,6 +754,55 @@ export default function NewIndication() {
   // Media State
   const [files, setFiles] = useState<File[]>([]);
   const [uploadProgress, setUploadProgress] = useState<{ [key: string]: number }>({});
+  // Envio antecipado: a foto sobe assim que é escolhida, enquanto a pessoa termina de preencher.
+  // O id da indicação nasce aqui para a foto já ir para a pasta definitiva.
+  const rascunhoIdRef = useRef<string>(doc(collection(db, 'indications')).id);
+  const envioFotosRef = useRef<Map<File, { promessa: Promise<string | null> }>>(new Map());
+  const [fotosEnviadas, setFotosEnviadas] = useState<Set<string>>(new Set());
+  const [fotosComErro, setFotosComErro] = useState<Set<string>>(new Set());
+
+  const iniciarEnvioFoto = (file: File) => {
+    if (envioFotosRef.current.has(file)) return;
+    const promessa = (async (): Promise<string | null> => {
+      try {
+        let paraEnviar: File | Blob = file;
+        if (file.type.startsWith('image/')) {
+          paraEnviar = await compressImage(file);
+        }
+        const storageRef = ref(storage, `indications/${rascunhoIdRef.current}/${Date.now()}_${file.name}`);
+        const tarefa = uploadBytesResumable(storageRef, paraEnviar);
+        return await new Promise<string | null>((resolve) => {
+          tarefa.on('state_changed',
+            (snap) => {
+              const pct = Math.round((snap.bytesTransferred / snap.totalBytes) * 100);
+              setUploadProgress(prev => ({ ...prev, [file.name]: pct }));
+            },
+            (erro) => {
+              console.error(`Upload error for ${file.name}:`, erro);
+              setFotosComErro(prev => new Set(prev).add(file.name));
+              resolve(null);
+            },
+            async () => {
+              try {
+                const url = await getDownloadURL(tarefa.snapshot.ref);
+                setFotosEnviadas(prev => new Set(prev).add(file.name));
+                resolve(url);
+              } catch (e) {
+                console.error(`URL error for ${file.name}:`, e);
+                setFotosComErro(prev => new Set(prev).add(file.name));
+                resolve(null);
+              }
+            }
+          );
+        });
+      } catch (e) {
+        console.error(`Erro ao iniciar envio de ${file.name}:`, e);
+        setFotosComErro(prev => new Set(prev).add(file.name));
+        return null;
+      }
+    })();
+    envioFotosRef.current.set(file, { promessa });
+  };
   const [isRecording, setIsRecording] = useState(false);
   const [transcribing, setTranscribing] = useState(false);
   const [recordedMimeType, setRecordedMimeType] = useState<string>('audio/webm');
@@ -815,10 +864,16 @@ export default function NewIndication() {
         return;
       }
       setFiles(prev => [...prev, ...newFiles]);
+      // Sobe já, em segundo plano. Sem rede, fica para o caminho offline (que guarda no aparelho).
+      if (typeof navigator === 'undefined' || navigator.onLine !== false) {
+        newFiles.forEach(iniciarEnvioFoto);
+      }
     }
   };
 
   const removeFile = (index: number) => {
+    const removido = files[index];
+    if (removido) envioFotosRef.current.delete(removido);
     setFiles(prev => prev.filter((_, i) => i !== index));
   };
 
@@ -1229,56 +1284,23 @@ export default function NewIndication() {
     setIsSubmitting(true);
     setSubmissionStatus('saving');
     try {
-      const indicationRef = doc(collection(db, 'indications'));
-      const indicationId = indicationRef.id;
+      // O id já nasceu na tela: as fotos escolhidas estão subindo (ou já subiram) para esta pasta.
+      const indicationId = rascunhoIdRef.current;
+      const indicationRef = doc(db, 'indications', indicationId);
 
-      // Start asynchronous uploads using for...of to handle async properly
-      const startUploads = async () => {
-        let completedUploads = 0;
-        for (const file of files) {
-          try {
-            const storageRef = ref(storage, `indications/${indicationId}/${Date.now()}_${file.name}`);
-            
-            let fileToUpload = file;
-            if (file.type.startsWith('image/')) {
-              fileToUpload = await compressImage(file);
-            }
-            
-            const uploadTask = uploadBytesResumable(storageRef, fileToUpload);
-            
-            uploadTask.on('state_changed', 
-              (snapshot) => {
-                const progress = (snapshot.bytesTransferred / snapshot.totalBytes) * 100;
-                setUploadProgress(prev => ({
-                  ...prev,
-                  [file.name]: Math.round(progress)
-                }));
-              },
-              (error) => console.error(`Upload error for ${file.name}:`, error),
-              async () => {
-                const url = await getDownloadURL(uploadTask.snapshot.ref);
-                await updateDoc(indicationRef, {
-                  media_urls: arrayUnion(url),
-                  updated_at: new Date().toISOString()
-                });
-                
-                completedUploads++;
-                if (completedUploads === files.length) {
-                  await updateDoc(indicationRef, {
-                    media_upload_status: 'completed'
-                  });
-                }
-              }
-            );
-          } catch (uploadError) {
-            console.error(`Error starting upload for ${file.name}:`, uploadError);
-          }
-        }
-      };
+      // Foto que ainda não começou (ex.: escolhida sem rede) começa agora
+      files.forEach(iniciarEnvioFoto);
 
-      // Trigger uploads in background
+      // Espera todas terminarem, mostrando "enviando X de N". As que falharam seguem sem a foto.
+      let urlsEnviadas: string[] = [];
       if (files.length > 0) {
-        startUploads();
+        setSubmissionStatus('uploading');
+        const resultados = await Promise.all(files.map(f => envioFotosRef.current.get(f)?.promessa ?? Promise.resolve(null)));
+        urlsEnviadas = resultados.filter((u): u is string => !!u);
+        if (urlsEnviadas.length < files.length) {
+          toast.warning(`${files.length - urlsEnviadas.length} arquivo(s) não subiram e seguiram sem anexo.`);
+        }
+        setSubmissionStatus('saving');
       }
 
       const itemsList = selectedItems
@@ -1340,8 +1362,8 @@ export default function NewIndication() {
         standard_seller_commission_rate: autoStandardSeller?.commission_rate || 2,
         standard_seller_commission_enabled: !!autoStandardSeller,
         
-        media_urls: [], 
-        media_upload_status: files.length > 0 ? 'uploading' : 'none',
+        media_urls: urlsEnviadas,
+        media_upload_status: files.length > 0 ? 'completed' : 'none',
         status: 'pending',
         negotiation_history: [initialHistoryEntry, ...obsParceiroEntrada(indicationId, formData.description, profile?.name, initialHistoryEntry.created_at)],
         created_at: new Date().toISOString(),
@@ -1422,7 +1444,7 @@ export default function NewIndication() {
               product_name: primaryItem,
               id: indicationId,
               description: formData.description || '',
-              expected_media: files.length
+              expected_media: urlsEnviadas.length
             };
 
             const emailPromises: Promise<any>[] = [];
@@ -1484,10 +1506,13 @@ export default function NewIndication() {
 
   const categories = Array.from(new Set(filteredCatalogProducts.map(p => p.category || 'Geral'))).sort();
 
+  const arquivosConcluidos = files.filter(f => fotosEnviadas.has(f.name) || fotosComErro.has(f.name)).length;
+  const percentualEnvio = files.length === 0 ? 0 : Math.round(files.reduce((t, f) => t + (fotosEnviadas.has(f.name) ? 100 : (uploadProgress[f.name] || 0)), 0) / files.length);
+
   const getStatusText = () => {
     switch(submissionStatus) {
       case 'saving': return 'Salvando dados da indicação...';
-      case 'uploading': return 'Fazendo upload das mídias...';
+      case 'uploading': return `Enviando arquivo ${Math.min(arquivosConcluidos + 1, files.length)} de ${files.length}...`;
       case 'notifying': return 'Enviando e-mail de aviso para a RODER...';
       case 'done': return 'Indicação enviada com sucesso!';
       default: return 'Processando...';
@@ -1528,10 +1553,11 @@ export default function NewIndication() {
               <div className="w-full bg-slate-100 h-2 rounded-full overflow-hidden border border-slate-200">
                 <div 
                   className={cn(
-                    "h-full bg-primary transition-all duration-1000",
+                    "h-full bg-primary transition-all duration-500",
                     submissionStatus === 'saving' ? "w-1/3" : 
-                    submissionStatus === 'uploading' ? "w-2/3" : "w-[90%]"
+                    submissionStatus === 'uploading' ? "" : "w-[90%]"
                   )} 
+                  style={submissionStatus === 'uploading' ? { width: `${Math.max(percentualEnvio, 5)}%` } : undefined}
                 />
               </div>
               <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 flex items-start gap-3">
@@ -2533,6 +2559,17 @@ export default function NewIndication() {
                       >
                         <X className="h-3 w-3" />
                       </button>
+                      {fotosEnviadas.has(file.name) && (
+                        <div className="absolute bottom-1.5 left-1.5 p-0.5 bg-green-600 rounded-full text-white shadow-sm" title="Enviado">
+                          <CheckCircle2 className="h-3 w-3" />
+                        </div>
+                      )}
+                      {fotosComErro.has(file.name) && (
+                        <div className="absolute inset-x-0 bottom-0 bg-red-600 text-white text-[9px] font-bold text-center py-0.5">Falhou</div>
+                      )}
+                      {!fotosEnviadas.has(file.name) && !fotosComErro.has(file.name) && uploadProgress[file.name] !== undefined && (
+                        <div className="absolute bottom-1.5 left-1.5 px-1.5 py-0.5 bg-black/60 rounded-full text-white text-[10px] font-bold">{uploadProgress[file.name]}%</div>
+                      )}
                       {uploadProgress[file.name] !== undefined && (
                         <div className="absolute bottom-0 left-0 right-0 h-1 bg-muted">
                           <div 

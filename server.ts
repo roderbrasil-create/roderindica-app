@@ -5725,6 +5725,15 @@ Extraia SOMENTE o que está escrito ou dito. Se uma informação não aparece, d
     try {
       const now = new Date();
 
+      // Férias coletivas (Jeferson, 17/12/2026): até a volta, em 04/01/2027, ninguém trabalha, então
+      // nenhuma indicação vai sozinha para vendedora. Ficam na triagem; se a Gislene quiser atender
+      // ou triar de férias, ela encaminha à mão. O relógio das 4 horas úteis só começa na volta.
+      const VOLTA_FERIAS_COLETIVAS = new Date('2027-01-04T07:00:00-03:00');
+      if (now < VOLTA_FERIAS_COLETIVAS) {
+        console.log("[Schedule] Férias coletivas até 04/01/2027: distribuição automática pausada.");
+        return;
+      }
+
       const pendingSnap = await db.collection('indications')
         .where('status', '==', 'pending')
         .get();
@@ -5781,7 +5790,9 @@ Extraia SOMENTE o que está escrito ou dito. Se uma informação não aparece, d
       for (const docRef of pendingSnap.docs) {
         const indData = { id: docRef.id, ...docRef.data() } as any;
         if (triagemEhDoCrm(indData, { ...cfgCrm, ativoDesde: crmDesde }, now)) continue;
-        const createdAt = new Date(indData.created_at || now.toISOString());
+        const criadaEm = new Date(indData.created_at || now.toISOString());
+        // Indicação que chegou nas férias coletivas conta as 4 horas úteis a partir da volta
+        const createdAt = criadaEm < VOLTA_FERIAS_COLETIVAS ? VOLTA_FERIAS_COLETIVAS : criadaEm;
         const slaExpirationDate = calculateSlaExpiration(createdAt, 4);
 
         // If lead has exceeded 4 commercial hours in BRT timezone, auto-assign it!
