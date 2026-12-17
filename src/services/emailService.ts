@@ -90,8 +90,36 @@ export async function notifyNewIndication(indication: any, partnerName: string, 
       return;
     }
 
+    // Fotos e vídeos sobem em segundo plano depois que a indicação é criada. Espera (até 45 s) as
+    // anexadas chegarem para a gestão e a triagem verem tudo no mesmo e-mail; se demorar, vai sem elas.
+    if (indication?.id) {
+      const esperadas = Number(indication.expected_media) || 0;
+      const limite = Date.now() + 45000;
+      try {
+        while (true) {
+          const atual = await getDoc(doc(db, 'indications', indication.id));
+          if (atual.exists()) {
+            const dados: any = atual.data();
+            indication = { ...indication, ...dados, description: indication.description || dados.description };
+            const subidas = Array.isArray(dados.media_urls) ? dados.media_urls.length : 0;
+            if (esperadas === 0 || subidas >= esperadas || dados.media_upload_status === 'completed') break;
+          } else break;
+          if (Date.now() > limite) break;
+          await new Promise(r => setTimeout(r, 2000));
+        }
+      } catch (e) {
+        console.warn('[NOTIFICATION] não foi possível reler a indicação para os anexos:', e);
+      }
+    }
+
+    const observacaoHtml = indication.description ? `
+          <div style="background-color: #fffbeb; border: 1px solid #fde68a; border-left: 4px solid #f59e0b; padding: 14px; margin: 20px 0; border-radius: 6px;">
+            <p style="margin: 0; font-size: 12px; font-weight: bold; color: #b45309; text-transform: uppercase;">Observação do indicador:</p>
+            <p style="margin: 6px 0 0 0; font-size: 14px; color: #334155; white-space: pre-wrap;">${escaparHtml(indication.description)}</p>
+          </div>` : '';
+
     const subject = `🔥 NOVO LEAD CADASTRADO: ${indication.client_name || indication.company_name} (via ${partnerName})`;
-    
+
     // Build tracking rows based on referral source
     let trackingHtml = '';
     if (indication.lead_source === 'consultor_compartilhado') {
@@ -149,6 +177,9 @@ export async function notifyNewIndication(indication: any, partnerName: string, 
               <td style="padding: 8px 0; color: #f97316; font-weight: bold; border-bottom: 1px solid #f3f4f6;">${indication.product_name || 'Personalizado'}</td>
             </tr>
           </table>
+
+          ${observacaoHtml}
+          ${blocoAnexosHtml(indication)}
 
           <div style="margin-top: 30px; text-align: center;">
             <a href="https://roderindica.roderbrasil.com.br/triagem" style="background-color: #f97316; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-weight: bold; display: inline-block;">ACESSAR TRIAGEM NO SISTEMA</a>

@@ -1419,7 +1419,10 @@ export default function NewIndication() {
               company_name: formData.client_name,
               city: (locationParts[0] || '').trim(),
               state: (locationParts[1] || '').trim(),
-              product_name: primaryItem
+              product_name: primaryItem,
+              id: indicationId,
+              description: formData.description || '',
+              expected_media: files.length
             };
 
             const emailPromises: Promise<any>[] = [];
