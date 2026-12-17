@@ -1452,7 +1452,7 @@ export default function Catalog() {
           addTrituradorFAELoader();
         } else if (trituradorLoaderFae?.is_blocked) {
           updateDoc(doc(db, 'products', trituradorLoaderFae.id), { is_blocked: false });
-        } else if (trituradorLoaderFae && (trituradorLoaderFae as any).ficha_versao !== "2026-12-18" && (isAdmin || isManager)) {
+        } else if (trituradorLoaderFae && (trituradorLoaderFae as any).ficha_versao !== "2026-12-19" && (isAdmin || isManager)) {
           // Cadastro antigo (sem o DML e sem as fichas novas): atualiza uma vez, por quem pode gravar
           addTrituradorFAELoader();
         }
@@ -2744,7 +2744,7 @@ export default function Catalog() {
           video_url: '',
           pdf_url: '',
           is_blocked: false,
-          ficha_versao: '2026-12-18',
+          ficha_versao: '2026-12-19',
           created_at: snap.empty ? new Date().toISOString() : (snap.docs[0].data() as any).created_at,
           models: [
             {
@@ -2758,7 +2758,7 @@ export default function Catalog() {
               technical_specs: {
                 maquina_base: 'Mini carregadeira e pá carregadeira de até 11 t, que atendam à vazão e à pressão',
                 observacao: 'Atenção à vazão e à pressão necessárias. A máquina precisa ter as linhas hidráulicas auxiliares correspondentes. Envie a ficha à concessionária da máquina para validar a necessidade hidráulica (vazão, pressão e resfriador hidráulico) e preparar a máquina.',
-                motor: 'VT 55 cc',
+                motor: 'Hidráulico de pistão VT 55 cc',
                 vazao: '60 - 125 L/min',
                 pressao: '180 - 350 bar',
                 largura_trabalho: '1.480 mm',
@@ -2781,7 +2781,7 @@ export default function Catalog() {
               technical_specs: {
                 maquina_base: 'De 9 a 14 t, que atenda à vazão e à pressão',
                 observacao: 'Atenção à vazão e à pressão necessárias. A máquina precisa ter as linhas hidráulicas auxiliares correspondentes. Envie a ficha à concessionária da máquina para validar a necessidade hidráulica (vazão, pressão e resfriador hidráulico) e preparar a máquina.',
-                motor: 'VT 110/60 cc',
+                motor: 'Hidráulico de pistão VT 110/60 cc',
                 vazao: '120 - 200 L/min',
                 pressao: '200 - 350 bar',
                 largura_trabalho: '1.820 mm',
@@ -2804,7 +2804,7 @@ export default function Catalog() {
               technical_specs: {
                 maquina_base: 'Pá carregadeira de fluxo bem alto e feller buncher, que atendam à vazão e à pressão',
                 observacao: 'Atenção à vazão e à pressão necessárias. A máquina precisa ter as linhas hidráulicas auxiliares correspondentes. Envie a ficha à concessionária da máquina para validar a necessidade hidráulica (vazão, pressão e resfriador hidráulico) e preparar a máquina.',
-                motor: 'Vale a vazão e a pressão, não a potência',
+                motor: 'Hidráulico de pistão VT 110/60 cc',
                 vazao: '150 - 360 L/min',
                 pressao: '250 - 415 bar',
                 largura_trabalho: '2.064 mm',
@@ -4949,7 +4949,9 @@ export default function Catalog() {
                   if ((k.includes('medida') || k.includes('abertura') || (k.includes('diametro') && !k.includes('capacidade')) || k.includes('altura') || k.includes('largura') || k.includes('comprimento')) && !k.includes('dimensoes') && !lv.includes('mm') && !lv.includes('cm')) v += ' mm';
                   if ((k.includes('pressao') || k.includes('pressão')) && !lv.includes('bar')) v += ' bar';
                   if ((k.includes('vazao') || k.includes('vazão')) && !lv.includes('l/min') && !lv.includes('lmin')) v += ' L/min';
-                  return { key, label: specLabels[k] || key.replace(/_/g, ' '), value: v, destaque: k === 'giro_360' };
+                  const ehTrituradorFaePa = /^fae-(uml-ssl|dml-ssl|140-u)/.test(String(model.id || ''));
+                  const rotuloLinha = (k === 'motor' && ehTrituradorFaePa) ? 'Motor hidráulico do triturador' : (specLabels[k] || key.replace(/_/g, ' '));
+                  return { key, label: rotuloLinha, value: v, destaque: k === 'giro_360' };
                 });
               const pecasUrl = model.parts_manual_url || viewingGallery?.parts_manual_url || '';
               const temEntrega = ['fae-uml-ex-vt', 'fae-uml-s-ex-vt', 'fae-umm-ex-vt'].includes(model.id?.toLowerCase());
