@@ -23,7 +23,7 @@ import { HighTipFicha } from '../catalog/HighTipFicha';
 import { FresaSshFicha } from '../catalog/FresaSshFicha';
 import { EngateRapidoFicha } from '../catalog/EngateRapidoFicha';
 import { GarraEstufagemFicha } from '../catalog/GarraEstufagemFicha';
-import { TrituradorLoaderFaeFicha } from '../catalog/TrituradorLoaderFaeFicha';
+import { FichaFaePa, chaveFichaFaePa, type ChaveFichaFaePa } from '../catalog/FichaFaePa';
 import { FichaSacador, compartilharFichaSacador, baixarFichaSacador } from '../catalog/FichaSacador';
 import { CabecotePodaFicha } from '../catalog/CabecotePodaFicha';
 import { FichaGmt035, compartilharFichaGmt, baixarFichaGmt } from '../catalog/FichaGmt035';
@@ -332,6 +332,8 @@ const PRODUCT_PDFS: Record<string, string> = {
   "Garra Estufagem": "estufagem",
   "FAE UML SSL VT 175": "loader-fae",
   "FAE 140 U PM 200": "loader-fae",
+  "FAE DML SSLVT 150": "loader-fae",
+  "fae-dml-ssl-vt-150": "loader-fae",
   "UML/SSL/VT 175": "loader-fae",
   "140/U/PM 200": "loader-fae",
   "fae-uml-ssl-vt-175": "loader-fae",
@@ -772,7 +774,7 @@ export default function EngineerHelper({ isFullPage = false }: { isFullPage?: bo
   const [isFresaSshFichaOpen, setIsFresaSshFichaOpen] = useState(false);
   const [isEngateRapidoFichaOpen, setIsEngateRapidoFichaOpen] = useState(false);
   const [isGarraEstufagemFichaOpen, setIsGarraEstufagemFichaOpen] = useState(false);
-  const [isTrituradorLoaderFaeFichaOpen, setIsTrituradorLoaderFaeFichaOpen] = useState(false);
+  const [fichaFaePa, setFichaFaePa] = useState<ChaveFichaFaePa | null>(null);
   const [isSacadorSac500FichaOpen, setIsSacadorSac500FichaOpen] = useState(false);
   const [fresaSshDefaultModel, setFresaSshDefaultModel] = useState<'ssh-150' | 'ssh-200' | 'ssh-225' | 'ssh-250'>('ssh-150');
   const [trituradorLoaderFaeDefaultModel, setTrituradorLoaderFaeDefaultModel] = useState<string>('fae-uml-ssl-vt-175');
@@ -819,8 +821,8 @@ export default function EngineerHelper({ isFullPage = false }: { isFullPage?: bo
     // SAC500: "Sacador de Árvores SAC500"
     if (/sac[-_ ]?500/.test(u) || u.includes('sacador') || /sac[-_ ]?500/.test(n) || n.includes('sacador')) return 'sac500';
     // Triturador FAE para pá carregadeira: UML/SSL/VT 175 e 140/U/PM 200
-    if (u === 'loader-fae' || u.includes('loader-fae') || /uml[-_ /]?ssl|140[-_ /]?u[-_ /]?pm/.test(u) ||
-        (n.includes('triturador') && (n.includes('carregadeira') || n.includes('loader'))) || /uml[-_ /]?ssl|140[-_ /]?u[-_ /]?pm/.test(n)) return 'loader-fae';
+    if (u === 'loader-fae' || u.includes('loader-fae') || /(uml|dml)[-_ /]?ssl|140[-_ /]?u[-_ /]?pm/.test(u) ||
+        (n.includes('triturador') && (n.includes('carregadeira') || n.includes('loader'))) || /(uml|dml)[-_ /]?ssl|140[-_ /]?u[-_ /]?pm/.test(n)) return 'loader-fae';
     // Caçamba High Tip (prolongador e destocador ficam fora)
     if (!/prolongador|destocador/.test(n) && (u === 'high-tip' || u.includes('cacamba-high-tip') || /high[-_ ]?tip/.test(n))) return 'high-tip';
     // Engate Rápido para pá carregadeira: só o próprio produto ("Engate Rápido ..."), nunca outro item que cite engate
@@ -844,8 +846,8 @@ export default function EngineerHelper({ isFullPage = false }: { isFullPage?: bo
     switch (tipo) {
       case 'sac500': setIsSacadorSac500FichaOpen(true); break;
       case 'loader-fae':
-        setTrituradorLoaderFaeDefaultModel(dica.includes('140') || dica.includes('pm') || dica.includes('200') ? 'fae-140-u-pm-200' : 'fae-uml-ssl-vt-175');
-        setIsTrituradorLoaderFaeFichaOpen(true);
+        // Fichas novas (17/12/2026): o modelo pedido abre direto; sem modelo, a ficha geral
+        setFichaFaePa(chaveFichaFaePa(dica) || (dica.includes('dml') ? 'dml' : dica.includes('uml') ? 'uml' : dica.includes('140') ? '140u' : 'geral'));
         break;
       case 'high-tip': setIsHighTipFichaOpen(true); break;
       case 'engate': setIsEngateRapidoFichaOpen(true); break;
@@ -7050,12 +7052,8 @@ Você poderia me detalhar os requisitos de acoplamento no trator e o funcionamen
           <GarraEstufagemFicha onClose={() => setIsGarraEstufagemFichaOpen(false)} enviar={fichaParaEnviar} />
         )}
 
-        {isTrituradorLoaderFaeFichaOpen && (
-          <TrituradorLoaderFaeFicha
-            onClose={() => setIsTrituradorLoaderFaeFichaOpen(false)}
-            defaultModelId={trituradorLoaderFaeDefaultModel}
-            enviar={fichaParaEnviar}
-          />
+        {fichaFaePa && (
+          <FichaFaePa chave={fichaFaePa} onClose={() => setFichaFaePa(null)} enviar={fichaParaEnviar} />
         )}
 
         {isSacadorSac500FichaOpen && (

@@ -94,6 +94,7 @@ import { FichaDestocador } from '../components/catalog/FichaDestocador';
 import { ehDestocadorDth } from '../lib/fichaDestocador';
 import { FichaRcu } from '../components/catalog/FichaRcu';
 import { FichaGt } from '../components/catalog/FichaGt';
+import { FichaFaePa, chaveFichaFaePa, type ChaveFichaFaePa } from '../components/catalog/FichaFaePa';
 import { chaveFichaGt, ESPECIFICACOES_GT, type ChaveFichaGt } from '../lib/fichaGt';
 import { ehRcu, chaveFichaRcu, type ChaveFichaRcu } from '../lib/fichaRcu';
 import { comDestocadorDthCorrigido, comUnidade, rotuloDiametroDoModelo, ehModeloDth240b, perfisDoTexto, comporPerfis, ROTULOS_DTH240B } from '../lib/destocadorDth';
@@ -821,6 +822,7 @@ export default function Catalog() {
   const [isFichaDestocadorOpen, setIsFichaDestocadorOpen] = useState(false);
   const [fichaRcu, setFichaRcu] = useState<ChaveFichaRcu | null>(null);
   const [fichaGt, setFichaGt] = useState<ChaveFichaGt | null>(null);
+  const [fichaFaePa, setFichaFaePa] = useState<ChaveFichaFaePa | null>(null);
   const [isSacadorSac500FichaOpen, setIsSacadorSac500FichaOpen] = useState(false);
   // Ficha padrão em PDF (modelo sem ficha própria)
   const [fichaPadrao, setFichaPadrao] = useState<{ product: any; model: any } | null>(null);
@@ -1450,6 +1452,9 @@ export default function Catalog() {
           addTrituradorFAELoader();
         } else if (trituradorLoaderFae?.is_blocked) {
           updateDoc(doc(db, 'products', trituradorLoaderFae.id), { is_blocked: false });
+        } else if (trituradorLoaderFae && (trituradorLoaderFae as any).ficha_versao !== "2026-12-17" && (isAdmin || isManager)) {
+          // Cadastro antigo (sem o DML e sem as fichas novas): atualiza uma vez, por quem pode gravar
+          addTrituradorFAELoader();
         }
 
         const fresaSsh = data.find(p => p.name === 'FRESA FAE SSH');
@@ -2739,6 +2744,7 @@ export default function Catalog() {
           video_url: '',
           pdf_url: '',
           is_blocked: false,
+          ficha_versao: '2026-12-17',
           created_at: snap.empty ? new Date().toISOString() : (snap.docs[0].data() as any).created_at,
           models: [
             {
@@ -3930,6 +3936,8 @@ export default function Catalog() {
     };
     // UML SSL VT 175 e DML SSLVT 150 têm ficha nova (PDF no padrão atual): abrem o PDF, não o visualizador antigo
     const modeloComFichaNova = /((uml|dml)[\s_-]*ssl|140[\s_-]*u[\s_-]*pm)/.test(`${lowerModelName} ${lowerUrl}`);
+    // Fichas novas (17/12/2026) dos três modelos e a geral: abrem o visualizador novo, com abas
+    const chaveFaePa = chaveFichaFaePa(`${lowerModelName} ${lowerUrl} ${padrao?.model?.name || ''}`);
     const isLoaderTriturador = !modeloComFichaNova && (containsLoaderTriturador(lowerUrl) ||
                                containsLoaderTriturador(lowerModelName) || 
                                containsLoaderTriturador(lowerViewingName) || 
@@ -3940,7 +3948,7 @@ export default function Catalog() {
                                containsLoaderTriturador(lowerContextPdfUrl) ||
                                (productContext?.id && (productContext.id.toLowerCase().includes('loader') || productContext.id.toLowerCase().includes('triturador_loader') || productContext.id.toLowerCase().includes('uml-ssl-vt') || productContext.id.toLowerCase().includes('140-u-pm'))));
 
-    if (isLoaderTriturador) {
+    if (chaveFaePa || isLoaderTriturador) {
       if (selectedProductModels) {
         setSuspendedProductModels(selectedProductModels);
         setSelectedProductModels(null);
@@ -3949,6 +3957,12 @@ export default function Catalog() {
         setSuspendedViewingGallery(viewingGallery);
         setViewingGallery(null);
       }
+      // Card principal (sem modelo): a ficha geral; cada modelo abre a sua. As quatro ficam nas abas.
+      setFichaFaePa(chaveFaePa || 'geral');
+      return;
+    }
+
+    if (false as boolean) {
       const targetModelName = modelName || selectedModel?.name || '';
       if (targetModelName) {
         const lower = targetModelName.toLowerCase();
@@ -7155,6 +7169,23 @@ export default function Catalog() {
                 setSuspendedViewingGallery(null);
               }
             }} 
+          />
+        )}
+
+        {fichaFaePa && (
+          <FichaFaePa
+            chave={fichaFaePa}
+            onClose={() => {
+              setFichaFaePa(null);
+              if (suspendedProductModels) {
+                setSelectedProductModels(suspendedProductModels);
+                setSuspendedProductModels(null);
+              }
+              if (suspendedViewingGallery) {
+                setViewingGallery(suspendedViewingGallery);
+                setSuspendedViewingGallery(null);
+              }
+            }}
           />
         )}
 

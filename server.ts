@@ -5669,8 +5669,8 @@ Extraia SOMENTE o que está escrito ou dito. Se uma informação não aparece, d
       dow = tempParts.dayOfWeek;
     } while (dow === 0 || dow === 6);
     
-    // Nova escala a partir de 04/01/2027: o expediente abre às 7h30
-    return createBrtDate(cur.year, cur.month, cur.day, 7, 30);
+    // Nova escala a partir de 04/01/2027 (Jeferson, 17/12/2026): entrada 7h35, almoço 12h às 13h, saída 17h
+    return createBrtDate(cur.year, cur.month, cur.day, 7, 35);
   }
 
   function calculateSlaExpiration(createdAtInput: Date | string | number, slaHours: number = 4): Date {
@@ -5688,8 +5688,14 @@ Extraia SOMENTE o que está escrito ou dito. Se uma informação não aparece, d
         continue;
       }
 
-      if (parts.hour < 7 || (parts.hour === 7 && parts.minute < 30)) {
-        current = createBrtDate(parts.year, parts.month, parts.day, 7, 30);
+      if (parts.hour < 7 || (parts.hour === 7 && parts.minute < 35)) {
+        current = createBrtDate(parts.year, parts.month, parts.day, 7, 35);
+        continue;
+      }
+
+      // Almoço, das 12h às 13h: não conta
+      if (parts.hour === 12) {
+        current = createBrtDate(parts.year, parts.month, parts.day, 13, 0);
         continue;
       }
 
@@ -5698,13 +5704,17 @@ Extraia SOMENTE o que está escrito ou dito. Se uma informação não aparece, d
         continue;
       }
 
-      const minutesLeftToday = (17 - parts.hour) * 60 - parts.minute;
+      // Até o almoço (12h) ou, depois dele, até as 17h
+      const fimDoTrecho = parts.hour < 12 ? 12 : 17;
+      const minutesLeftToday = (fimDoTrecho - parts.hour) * 60 - parts.minute;
       if (remainingMinutes <= minutesLeftToday) {
         current = new Date(current.getTime() + remainingMinutes * 60000);
         remainingMinutes = 0;
       } else {
         remainingMinutes -= minutesLeftToday;
-        current = getNextBusinessDay0700(parts.year, parts.month, parts.day, parts.dayOfWeek);
+        current = parts.hour < 12
+          ? createBrtDate(parts.year, parts.month, parts.day, 13, 0)
+          : getNextBusinessDay0700(parts.year, parts.month, parts.day, parts.dayOfWeek);
       }
     }
 
@@ -5729,7 +5739,7 @@ Extraia SOMENTE o que está escrito ou dito. Se uma informação não aparece, d
       // Férias coletivas (Jeferson, 17/12/2026): até a volta, em 04/01/2027, ninguém trabalha, então
       // nenhuma indicação vai sozinha para vendedora. Ficam na triagem; se a Gislene quiser atender
       // ou triar de férias, ela encaminha à mão. O relógio das 4 horas úteis só começa na volta.
-      const VOLTA_FERIAS_COLETIVAS = new Date('2027-01-04T07:30:00-03:00');
+      const VOLTA_FERIAS_COLETIVAS = new Date('2027-01-04T07:35:00-03:00');
       if (now < VOLTA_FERIAS_COLETIVAS) {
         console.log("[Schedule] Férias coletivas até 04/01/2027: distribuição automática pausada.");
         return;

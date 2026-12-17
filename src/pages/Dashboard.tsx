@@ -904,7 +904,7 @@ function DashboardCompleto() {
         if (staleDocs.length === 0 && fairStaleDocs.length === 0) return;
 
         // Férias coletivas até 04/01/2027: ninguém trabalha, então nada vai sozinho para vendedora.
-        if (now.getTime() < new Date('2027-01-04T07:30:00-03:00').getTime()) return;
+        if (now.getTime() < new Date('2027-01-04T07:35:00-03:00').getTime()) return;
 
         // Fetch eligible sellers
         const qSellers = query(
