@@ -25,6 +25,13 @@ import {
 import { Play, Loader2, CheckCircle2, ChevronLeft, ChevronRight, Package, User, Building, Phone, Mail, FileText, MapPin, Briefcase, Settings } from 'lucide-react';
 import { cn, getApiBaseUrl } from '../lib/utils';
 import { abrirDocumento } from '../lib/abrirDocumento';
+import { chaveIndividualDoModelo, type ChaveFichaIndividual } from '../lib/fichaEscavadeira';
+import { chaveFichaRcu, type ChaveFichaRcu } from '../lib/fichaRcu';
+import { chaveFichaGt, type ChaveFichaGt } from '../lib/fichaGt';
+import { chaveFichaFaePa, FichaFaePa, type ChaveFichaFaePa } from '../components/catalog/FichaFaePa';
+import { FichaTrituradorFae } from '../components/catalog/FichaTrituradorFae';
+import { FichaRcu } from '../components/catalog/FichaRcu';
+import { FichaGt } from '../components/catalog/FichaGt';
 import { perfilInstalacao, TEXTOS_INSTALACAO, frasePara } from '../lib/instalacao';
 import { ImageLightbox } from '../components/ui/ImageLightbox';
 import { PlayerVideo } from '../components/video/VideoEquipamento';
@@ -65,6 +72,8 @@ export default function PublicBudgetRequest() {
   const [fotoAberta, setFotoAberta] = useState(false);
   // vídeo do equipamento no alto da página: toca só depois do toque (nada de gastar o 4G do cliente)
   const [videoAberto, setVideoAberto] = useState(false);
+  // fichas que são telas (não PDF): a MESMA ficha que o card do equipamento abre no catálogo
+  const [fichaTela, setFichaTela] = useState<null | { tipo: 'fae'; chave: ChaveFichaIndividual } | { tipo: 'pa'; chave: ChaveFichaFaePa } | { tipo: 'rcu'; chave: ChaveFichaRcu } | { tipo: 'gt'; chave: ChaveFichaGt }>(null);
   const [cidades, setCidades] = useState<string[] | null>(null);
   const [cidadeFoco, setCidadeFoco] = useState(false);
   const [cidadeIndice, setCidadeIndice] = useState(0);
@@ -429,8 +438,28 @@ export default function PublicBudgetRequest() {
   const candidatasFicha: string[] = [(activeModel as any)?.pdf_url, (product as any)?.pdf_url].filter(Boolean);
   const ehGmt035 = /gmt\s*-?\s*035/i.test(`${displayProductName} ${displayModelName}`);
   const ehEngateCat320 = (activeModel as any)?.technical_specs?.codigo_roder === '6000.7000.0014';
-  const fichaUrl = FICHA_ENGATE_POR_CODIGO[codigoEngate] || (ehEngateCat320 ? '/catalogo/engate/Ficha_Engate_DHG-08_CAT_320.pdf' : '') || (ehEngateXcmg ? '/catalogo/engate/Ficha_Engate_DHG-08_XCMG_180_225.pdf' : '') || (ehGmt035 ? '/fichas-gmt/Ficha_GMT_035_Guindaste.pdf' : '') ||
-    candidatasFicha.find(u => !ehDePecas(u) && !pecasUrls.includes(u)) || '';
+  // Ficha certa do MODELO (a mesma do card). 21/12/2026: o link do UML/S/EX/VT abria a ficha do BL1, porque o nome do
+  // PDF dele tem "catalogo" (era descartado como manual de peças) e o botão caía no PDF do PRODUTO, que é do BL1.
+  const modeloDaFicha = { id: (activeModel as any)?.id, name: (activeModel as any)?.name || displayModelName };
+  const textoModelo = `${modeloDaFicha.name || ''} ${(activeModel as any)?.pdf_url || ''}`;
+  const fichaDeTela: NonNullable<typeof fichaTela> | null = (() => {
+    const fae = chaveIndividualDoModelo(modeloDaFicha);
+    if (fae) return { tipo: 'fae', chave: fae };
+    const pa = chaveFichaFaePa(textoModelo);
+    if (pa) return { tipo: 'pa', chave: pa };
+    const rcu = chaveFichaRcu(modeloDaFicha.name, displayProductName);
+    if (rcu) return { tipo: 'rcu', chave: rcu };
+    const gt = chaveFichaGt(modeloDaFicha.name);
+    if (gt) return { tipo: 'gt', chave: gt };
+    return null;
+  })();
+  // O PDF do produto só vale quando o modelo não tem ficha própria: com vários modelos, cair no do produto é a ficha de outro
+  const pdfProprioDoModelo = String((activeModel as any)?.pdf_url || '');
+  const candidatasFichaSeguras = candidatasFicha.filter((u, i) => !(i === 1 && pdfProprioDoModelo && pdfProprioDoModelo !== u));
+  const fichaUrlPdf = FICHA_ENGATE_POR_CODIGO[codigoEngate] || (ehEngateCat320 ? '/catalogo/engate/Ficha_Engate_DHG-08_CAT_320.pdf' : '') || (ehEngateXcmg ? '/catalogo/engate/Ficha_Engate_DHG-08_XCMG_180_225.pdf' : '') || (ehGmt035 ? '/fichas-gmt/Ficha_GMT_035_Guindaste.pdf' : '') ||
+    candidatasFichaSeguras.find(u => !ehDePecas(u) && !pecasUrls.includes(u)) || '';
+  const fichaUrl = fichaDeTela ? 'tela' : fichaUrlPdf;
+  const abrirFicha = () => { if (fichaDeTela) setFichaTela(fichaDeTela); else if (fichaUrlPdf) abrirDocumento(fichaUrlPdf, `Ficha ${tituloEquip}`); };
   const primeiroNome = formData.client_name.trim().split(/\s+/)[0] || '';
 
   if (loading) {
@@ -465,7 +494,7 @@ export default function PublicBudgetRequest() {
           {(videoUrl || fichaUrl) && (
             <div className="flex gap-2.5 mt-4">
               {videoUrl && <button type="button" onClick={() => abrirDocumento(videoUrl, tituloEquip)} className="flex-1 h-12 rounded-xl border border-slate-300 bg-white font-extrabold text-sm">▶ Ver vídeo</button>}
-              {fichaUrl && <button type="button" onClick={() => abrirDocumento(fichaUrl, `Ficha ${tituloEquip}`)} className="flex-1 h-12 rounded-xl border border-slate-300 bg-white font-extrabold text-sm flex items-center justify-center gap-1.5"><FileText className="h-4 w-4" /> Ficha do produto</button>}
+              {fichaUrl && <button type="button" onClick={abrirFicha} className="flex-1 h-12 rounded-xl border border-slate-300 bg-white font-extrabold text-sm flex items-center justify-center gap-1.5"><FileText className="h-4 w-4" /> Ficha do produto</button>}
             </div>
           )}
           <p className="text-xs text-slate-400 mt-6">Roder Máquinas e Equipamentos · desde 2002</p>
@@ -535,7 +564,7 @@ export default function PublicBudgetRequest() {
             {(videoUrl || fichaUrl) && (
               <div className="flex gap-1.5 mt-2">
                 {videoUrl && <button type="button" onClick={() => { setVideoAberto(true); document.getElementById('video-equipamento')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }} className="px-3 py-1.5 rounded-full bg-[#CF5B58] text-white text-xs font-bold flex items-center gap-1"><Play className="h-3.5 w-3.5 fill-white" /> Vídeo</button>}
-                {fichaUrl && <button type="button" onClick={() => abrirDocumento(fichaUrl, `Ficha ${tituloEquip}`)} className="mt-1 px-3.5 py-2 rounded-full bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-xs font-bold flex items-center gap-1.5 shadow-sm"><FileText className="h-4 w-4" /> Ficha do produto <ChevronRight className="h-3.5 w-3.5" /></button>}
+                {fichaUrl && <button type="button" onClick={abrirFicha} className="mt-1 px-3.5 py-2 rounded-full bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-xs font-bold flex items-center gap-1.5 shadow-sm"><FileText className="h-4 w-4" /> Ficha do produto <ChevronRight className="h-3.5 w-3.5" /></button>}
               </div>
             )}
           </div>
@@ -621,6 +650,11 @@ export default function PublicBudgetRequest() {
           </button>
         </form>
       </div>
+
+      {fichaTela?.tipo === 'fae' && <FichaTrituradorFae chave={fichaTela.chave} onClose={() => setFichaTela(null)} />}
+      {fichaTela?.tipo === 'pa' && <FichaFaePa chave={fichaTela.chave} onClose={() => setFichaTela(null)} />}
+      {fichaTela?.tipo === 'rcu' && <FichaRcu chave={fichaTela.chave} onClose={() => setFichaTela(null)} />}
+      {fichaTela?.tipo === 'gt' && <FichaGt chave={fichaTela.chave} onClose={() => setFichaTela(null)} />}
 
       <ImageLightbox isOpen={fotoAberta} onClose={() => setFotoAberta(false)} images={images} title={tituloEquip} />
     </div>
