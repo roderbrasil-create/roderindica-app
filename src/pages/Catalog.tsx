@@ -453,6 +453,8 @@ function SortableProductCard({
   animationType = 'tilt',
   viewMode = 'card'
 }: any) {
+  // modo olho: o link sai no nome do parceiro que está sendo visto, não de quem está logado
+  const { profile: perfilVisto } = useAuth();
   const {
     attributes,
     listeners,
@@ -480,7 +482,7 @@ function SortableProductCard({
   const podeEnviarFicha = usePodeEnviarFicha();
 
   const handleWhatsAppShare = () => {
-    const budgetUrl = `${window.location.origin}/pedido-orcamento?uid=${user?.uid || ''}&pid=${product.id}`;
+    const budgetUrl = `${window.location.origin}/pedido-orcamento?uid=${perfilVisto?.uid || user?.uid || ''}&pid=${product.id}`;
     const text = `*RODER BRASIL - Equipamento Florestal*\n\n` +
       `*Produto:* ${product.name}\n` +
       `*Descrição:* ${product.description}\n\n` +
