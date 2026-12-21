@@ -53,7 +53,13 @@ export function textoCatalogoWhats(productName: string, model: any, link: string
   const ultima = palavras[palavras.length - 1] || '';
   const nomeProduto = ultima && String(model.name || '').toUpperCase().startsWith(ultima.toUpperCase()) && ultima.length <= 4
     ? palavras.slice(0, -1).join(' ') : finalProductName;
-  const titulo = nomeProduto.toLowerCase().includes(String(model.name || '').toLowerCase()) ? nomeProduto : `${nomeProduto} ${model.name}`.trim();
+  // O nome do produto cobre escavadeira e retroescavadeira, mas só alguns modelos servem em retro. Quando a máquina base
+  // do modelo não cita retroescavadeira, o título não pode citar também: o cliente acharia o equipamento pequeno demais.
+  const baseDoModelo = String((model.technical_specs || {}).maquina_base || (DEFAULT_FAE_SPECS[model.id] || {}).maquina_base || '');
+  const nomeProdutoCerto = (baseDoModelo && !/retro/i.test(baseDoModelo))
+    ? nomeProduto.replace(/\s+e\s+retroescavadeiras?/i, '')
+    : nomeProduto;
+  const titulo = nomeProdutoCerto.toLowerCase().includes(String(model.name || '').toLowerCase()) ? nomeProdutoCerto : `${nomeProdutoCerto} ${model.name}`.trim();
   const specsTodas: Record<string, any> = { ...(DEFAULT_FAE_SPECS[model.id] || {}), ...(model.technical_specs || {}) };
   const paraMaquina = frasePara(perfilInstalacao(`${finalProductName} ${model.name}`, specsTodas), `${finalProductName} ${model.name}`, specsTodas.maquina_base);
   const vistos = new Set<string>();
