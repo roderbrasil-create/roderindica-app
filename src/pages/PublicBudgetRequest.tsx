@@ -62,7 +62,6 @@ export default function PublicBudgetRequest() {
   const [submitted, setSubmitted] = useState(false);
   const [currentImageIndex, setCurrentImageIndex] = useState(0);
   const [progresso, setProgresso] = useState(0);
-  const [mostrarExtras, setMostrarExtras] = useState(false);
   const [fotoAberta, setFotoAberta] = useState(false);
   // vídeo do equipamento no alto da página: toca só depois do toque (nada de gastar o 4G do cliente)
   const [videoAberto, setVideoAberto] = useState(false);
@@ -595,25 +594,19 @@ export default function PublicBudgetRequest() {
               value={formData.base_machine} onChange={e => setFormData({ ...formData, base_machine: e.target.value })} />
           </div>
 
-          {mostrarExtras ? (
-            <div className="grid grid-cols-1 gap-2.5 mb-2.5">
-              <div>
-                <label htmlFor="client_email" className={rotulo}>Seu melhor e-mail para receber o orçamento</label>
-                <input id="client_email" className={campo} placeholder="nome@empresa.com.br" type="email" inputMode="email" autoComplete="email" enterKeyHint="next"
-                  value={formData.client_email} onChange={e => setFormData({ ...formData, client_email: e.target.value.trim() })} />
-              </div>
-              <div>
-                <label htmlFor="client_cnpj" className={rotulo}>CPF ou CNPJ</label>
-                <input id="client_cnpj" className={campo} placeholder="Somente números" inputMode="numeric" enterKeyHint="next"
-                  value={formData.client_cnpj} onChange={e => setFormData({ ...formData, client_cnpj: maskDoc(e.target.value) })} />
-              </div>
+          {/* E-mail e CPF/CNPJ ficam sempre à vista e são opcionais: sem eles o envio funciona igual */}
+          <div className="grid grid-cols-1 gap-2.5 mb-2.5">
+            <div>
+              <label htmlFor="client_email" className={rotulo}>E-mail para receber o orçamento (opcional)</label>
+              <input id="client_email" className={campo} placeholder="nome@empresa.com.br" type="email" inputMode="email" autoComplete="email" enterKeyHint="next"
+                value={formData.client_email} onChange={e => setFormData({ ...formData, client_email: e.target.value.trim() })} />
             </div>
-          ) : (
-            <button type="button" onClick={() => { setMostrarExtras(true); setTimeout(() => document.getElementById('client_email')?.focus(), 50); }}
-              className="text-blue-700 font-bold text-[13.5px] mb-2.5 px-0.5">
-              ＋ E-mail e CPF/CNPJ para receber o orçamento
-            </button>
-          )}
+            <div>
+              <label htmlFor="client_cnpj" className={rotulo}>CPF ou CNPJ (opcional)</label>
+              <input id="client_cnpj" className={campo} placeholder="Somente números" inputMode="numeric" enterKeyHint="next"
+                value={formData.client_cnpj} onChange={e => setFormData({ ...formData, client_cnpj: maskDoc(e.target.value) })} />
+            </div>
+          </div>
 
           <div className="mb-3">
             <label htmlFor="observations" className={rotulo}>Observações (opcional)</label>
