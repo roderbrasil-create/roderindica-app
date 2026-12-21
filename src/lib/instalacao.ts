@@ -61,6 +61,12 @@ export function nomeMaquinaBase(perfil: PerfilInstalacao, nome: string): string 
 export function frasePara(perfil: PerfilInstalacao, nome: string, maquinaBase: string): string {
   const base = String(maquinaBase || '').trim().replace(/\s*ton\.?$/i, ' t');
   if (!base) return '';
+  // Texto livre que cita retroescavadeira junto com a faixa ("Escavadeira e retroescavadeira de 14 a 20 t"):
+  // o cliente lê como equipamento pequeno para escavadeira. Fica só "Para escavadeiras de X a Y t".
+  const faixa = base.match(/(\d+(?:[.,]\d+)?)\s*(?:a|-|até)\s*(\d+(?:[.,]\d+)?)\s*t/i);
+  if (!/^\d/.test(base) && /retro/i.test(base) && faixa && nomeMaquinaBase(perfil, nome) === 'escavadeiras') {
+    return `Para escavadeiras de ${faixa[1]} a ${faixa[2]} t`;
+  }
   return /^\d/.test(base) ? `Para ${nomeMaquinaBase(perfil, nome)} de ${base}` : `Para ${base}`;
 }
 
