@@ -10,11 +10,11 @@ export function equipeSemLogin(): boolean {
   }
 }
 
-// Regra do Jeferson: parceiro/indicador (e o consultor público) só VÊ a ficha.
-// Baixar, salvar PDF e enviar ficam só para a equipe Roder.
+// Regra do Jeferson (22/12/2026): quem está logado (equipe e parceiro indicador, inclusive no modo olho) baixa e
+// compartilha a ficha. Só o consultor público sem login segue limitado à equipe que entrou pelo link da equipe.
 export function usePodeEnviarFicha(): boolean {
   const auth = useAuthOpcional() as any;
-  if (auth?.user) return !!auth.isEquipeRoder;
+  if (auth?.user) return true;
   return equipeSemLogin();
 }
 
@@ -22,7 +22,7 @@ export function usePodeEnviarFicha(): boolean {
 // (/consultor...) fica sem baixar; o cliente que abre a ficha pela tela de orçamento continua baixando.
 export function usePodeBaixarDocumento(): boolean {
   const auth = useAuthOpcional() as any;
-  if (auth?.user) return !!auth.isEquipeRoder;
+  if (auth?.user) return true;
   const rota = typeof window !== 'undefined' ? window.location.pathname : '';
   if (rota.startsWith('/consultor')) return equipeSemLogin();
   return true;
