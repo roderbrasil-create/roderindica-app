@@ -1,3 +1,4 @@
+import { buscaCombina } from '../lib/buscaInteligente';
 import React, { useState, useMemo, useEffect } from 'react';
 import Layout from '../components/layout/Layout';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '../components/ui/card';
@@ -104,16 +105,7 @@ const getAbsoluteImageUrl = (url: string | undefined): string => {
 };
 
 // Background Seeding Helpers
-// Busca inteligente: ignora maiúscula e acento, aceita várias palavras em qualquer ordem
-// ("sany 135" acha "SANY 135/155H") e a barra, o hífen e o ponto não atrapalham.
-const normalizarBusca = (t: string) =>
-  (t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[\/\\_-]+/g, ' ');
-const buscaCombina = (campos: (string | undefined)[], busca: string) => {
-  const termos = normalizarBusca(busca).split(/\s+/).filter(Boolean);
-  if (termos.length === 0) return true;
-  const alvo = normalizarBusca(campos.filter(Boolean).join(' '));
-  return termos.every(t => alvo.includes(t));
-};
+// Busca inteligente (src/lib/buscaInteligente.ts): ignora maiúscula e acento, aceita várias palavras em qualquer ordem e perdoa erro de digitação.
 
 const seedMissingAccessories = async (existing: Accessory[]) => {
   if ((window as any).isSeedingAccessories) return;

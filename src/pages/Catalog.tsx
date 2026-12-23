@@ -1,3 +1,4 @@
+import { buscaCombina } from '../lib/buscaInteligente';
 import React, { useEffect, useRef, useState } from 'react';
 import Layout from '../components/layout/Layout';
 import { useAuth } from '../contexts/AuthContext';
@@ -5376,11 +5377,7 @@ export default function Catalog() {
               )}>
                 {products
                   .filter(p => !p.is_blocked || isManager || isAdmin || isMarketing)
-                  .filter(p => 
-                    p.name.toLowerCase().includes(searchTerm.toLowerCase()) || 
-                    p.description.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                    p.category.toLowerCase().includes(searchTerm.toLowerCase())
-                  )
+                  .filter(p => buscaCombina([p.name, p.description, p.category], searchTerm))
                   .filter(p => !filtroMaquina || maquinasDoProduto(p).has(filtroMaquina))
                   .map((product) => (
                     <SortableProductCard 

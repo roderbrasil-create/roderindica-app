@@ -1,3 +1,4 @@
+import { buscaCombina } from '../lib/buscaInteligente';
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Layout from '../components/layout/Layout';
@@ -634,10 +635,7 @@ export default function RegisteredProducts() {
     }
   };
 
-  const filteredProducts = products.filter(p => 
-    p.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    p.code.toLowerCase().includes(searchTerm.toLowerCase())
-  );
+  const filteredProducts = products.filter(p => buscaCombina([p.name, p.code], searchTerm));
 
   return (
     <Layout>
