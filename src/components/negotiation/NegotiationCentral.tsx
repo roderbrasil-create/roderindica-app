@@ -172,9 +172,13 @@ export default function NegotiationCentral() {
       const nomesQueFicam = itensNovos.map((i: any) => norm(i.product_name));
       const tirados = antesItens.map((i: any) => norm(i.product_name || i.name)).filter((n: string) => n && !nomesQueFicam.includes(n));
       const planilha = Array.isArray(ind.commissioned_products) ? ind.commissioned_products : [];
-      if (tirados.length > 0 && planilha.length > 0) {
+      // Pedido já faturado vale como está: o que manda é o pedido final, então nada é refeito depois da venda.
+      if (ind.status !== 'sold' && tirados.length > 0 && planilha.length > 0) {
         const restante = planilha.filter((c: any) => !tirados.includes(norm(c.name)));
-        if (restante.length !== planilha.length) { upd.commissioned_products = restante; mudancas.push(`Saíram da planilha de comissionáveis: ${planilha.length - restante.length} item(ns)`); }
+        if (restante.length !== planilha.length) {
+          upd.commissioned_products = restante;
+          // A base de comissão é refeita na hora; quando o orçamento ou o pedido final for carregado, os valores dele passam a valer.
+          upd.base_commission_value = restante.reduce((acc: number, c: any) => acc + ((c.is_commissionable !== false ? Number(c.base_value) || 0 : 0) * (Number(c.quantity) || 1)), 0); mudancas.push(`Saíram da planilha de comissionáveis: ${planilha.length - restante.length} item(ns)`); }
       }
     }
     if (mudancas.length === 0) { setEditando(null); return; }
