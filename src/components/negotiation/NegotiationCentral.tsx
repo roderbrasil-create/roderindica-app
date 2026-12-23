@@ -124,6 +124,38 @@ export default function NegotiationCentral() {
   const dragControls = useDragControls();
   const [activeTab, setActiveTab] = useState<'commercial' | 'timeline'>('commercial');
   const [fixingValue, setFixingValue] = useState<string | null>(null);
+  // Troca da máquina do cliente (ele indicou uma e comprou outra): fica no histórico com quem trocou
+  const [editandoMaquina, setEditandoMaquina] = useState<string | null>(null);
+  const [salvandoMaquina, setSalvandoMaquina] = useState(false);
+  const salvarMaquina = async () => {
+    const ind: any = activeIndication;
+    const nova = (editandoMaquina || '').trim();
+    if (!ind || !nova) { toast.error('Escreva a máquina.'); return; }
+    const antiga = String(ind.base_machine || '').trim();
+    if (nova === antiga) { setEditandoMaquina(null); return; }
+    setSalvandoMaquina(true);
+    try {
+      const entrada = {
+        id: Math.random().toString(36).substring(2, 11),
+        type: 'status_change',
+        author_name: profile?.name || user?.displayName || 'Usuário',
+        created_at: new Date().toISOString(),
+        content: `Máquina do cliente alterada de "${antiga || 'não informada'}" para "${nova}".`,
+      };
+      await updateDoc(doc(db, 'indications', ind.id), {
+        base_machine: nova,
+        updated_at: new Date().toISOString(),
+        negotiation_history: arrayUnion(entrada),
+      });
+      refreshIndication({ ...ind, base_machine: nova, negotiation_history: [...(ind.negotiation_history || []), entrada] } as any);
+      setEditandoMaquina(null);
+      toast.success('Máquina atualizada e registrada no histórico.');
+    } catch (e: any) {
+      toast.error('Não consegui salvar: ' + (e?.message || e));
+    } finally {
+      setSalvandoMaquina(false);
+    }
+  };
   const [loading, setLoading] = useState(false);
   const [isMobile, setIsMobile] = useState(false);
 
@@ -1456,8 +1488,28 @@ export default function NegotiationCentral() {
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-muted-foreground min-w-0">
                     <span className="truncate max-w-full">Indicador: <b className="font-semibold text-amber-600 dark:text-amber-400">{indicatorDisplayName}</b></span>
                     <span className="truncate max-w-full">Consultor: <b className="font-semibold text-slate-700 dark:text-slate-200">{consultantDisplayName}</b></span>
-                    {activeIndication?.base_machine && <span className="truncate max-w-full">Máquina: <b className="font-semibold text-slate-700 dark:text-slate-200">{activeIndication.base_machine}</b></span>}
-                    {!activeIndication?.base_machine && <span className="truncate max-w-full" title={equipmentRequestedText}>Equipamento: <b className="font-semibold text-slate-700 dark:text-slate-200">{equipmentRequestedText}</b></span>}
+                    {editandoMaquina !== null ? (
+                      <span className="flex items-center gap-1 max-w-full">
+                        <input
+                          autoFocus
+                          value={editandoMaquina}
+                          onChange={e => setEditandoMaquina(e.target.value)}
+                          onKeyDown={e => { if (e.key === 'Enter') salvarMaquina(); if (e.key === 'Escape') setEditandoMaquina(null); }}
+                          placeholder="Ex: Escavadeira CAT 320"
+                          className="h-8 min-w-[160px] rounded-md border border-slate-300 bg-white px-2 text-[12px] font-semibold text-slate-800"
+                        />
+                        <button type="button" disabled={salvandoMaquina} onClick={salvarMaquina} className="h-8 px-2.5 rounded-md bg-emerald-600 text-white text-[11px] font-bold disabled:opacity-60">Salvar</button>
+                        <button type="button" onClick={() => setEditandoMaquina(null)} className="h-8 px-2 rounded-md border border-slate-300 bg-white text-[11px] font-bold text-slate-600">Cancelar</button>
+                      </span>
+                    ) : (
+                      <span className="flex items-center gap-1 truncate max-w-full">
+                        <span className="truncate">Máquina: <b className="font-semibold text-slate-700 dark:text-slate-200">{activeIndication?.base_machine || 'não informada'}</b></span>
+                        {((canInteract) || (activeIndication?.external_seller_uid === user?.uid && activeIndication?.status === 'pending')) && (
+                          <button type="button" onClick={() => setEditandoMaquina(String(activeIndication?.base_machine || ''))} className="shrink-0 h-6 px-2 rounded-md border border-slate-300 bg-white text-[10px] font-bold text-slate-600">Trocar</button>
+                        )}
+                      </span>
+                    )}
+                    {false && <span className="truncate max-w-full" title={equipmentRequestedText}>Equipamento: <b className="font-semibold text-slate-700 dark:text-slate-200">{equipmentRequestedText}</b></span>}
                     <span className="flex items-center gap-0.5 truncate max-w-full" title={activeIndication.client_location}><MapPin className="h-3 w-3 shrink-0" />{activeIndication.client_location || 'Local não indicado'}</span>
                   </div>
                   {Array.isArray(activeIndication?.items) && activeIndication.items.length > 0 && (
