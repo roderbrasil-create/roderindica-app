@@ -163,7 +163,20 @@ export default function NegotiationCentral() {
     comp('Máquina', ind.base_machine, editando.maquina, 'base_machine');
     const txt = (arr: any[]) => arr.map(i => `${i.quantity || 1}x ${i.product_name || i.name}`).join(', ') || 'nenhum';
     const antesItens = Array.isArray(ind.items) ? ind.items : [];
-    if (txt(antesItens) !== txt(itensNovos)) { mudancas.push(`Equipamentos: ${txt(antesItens)} para ${txt(itensNovos)}`); upd.items = itensNovos; }
+    if (txt(antesItens) !== txt(itensNovos)) {
+      mudancas.push(`Equipamentos: ${txt(antesItens)} para ${txt(itensNovos)}`);
+      upd.items = itensNovos;
+      // Equipamento tirado da indicação também sai da planilha de comissionáveis (casando pelo nome). Equipamento novo
+      // NÃO entra lá: só aparece depois que o orçamento ou o pedido é carregado, porque sem eles não há valor.
+      const norm = (t: any) => String(t || '').toLowerCase().replace(/\s+/g, ' ').trim();
+      const nomesQueFicam = itensNovos.map((i: any) => norm(i.product_name));
+      const tirados = antesItens.map((i: any) => norm(i.product_name || i.name)).filter((n: string) => n && !nomesQueFicam.includes(n));
+      const planilha = Array.isArray(ind.commissioned_products) ? ind.commissioned_products : [];
+      if (tirados.length > 0 && planilha.length > 0) {
+        const restante = planilha.filter((c: any) => !tirados.includes(norm(c.name)));
+        if (restante.length !== planilha.length) { upd.commissioned_products = restante; mudancas.push(`Saíram da planilha de comissionáveis: ${planilha.length - restante.length} item(ns)`); }
+      }
+    }
     if (mudancas.length === 0) { setEditando(null); return; }
     setSalvandoEdicao(true);
     try {
@@ -1979,7 +1992,9 @@ export default function NegotiationCentral() {
                     </div>
                   )}
 
-                  {/* Planilha de Produtos Comissionáveis (recolhível) */}
+                  {/* Planilha de Produtos Comissionáveis (recolhível): só depois que o orçamento ou o pedido é carregado, porque antes não há valor */}
+                  {(budgetLoaded || Number(grossBudgetValue) > 0 || Number(saleValue) > 0 || isSold || commissionedProducts.some(p => p.base_value > 0)) ? (
+                  <>
                   <details className="group shrink-0 w-full" open={!isMobile}>
                   <summary className="cursor-pointer list-none flex items-center justify-between px-3 py-2 bg-white dark:bg-card border border-slate-200 border-l-4 border-l-indigo-500 dark:border-slate-800 rounded-xl text-[11px] font-bold uppercase text-slate-600 dark:text-slate-300 group-open:rounded-b-none">
                     <span>Itens do pedido ({commissionedProducts.length})</span>
@@ -2275,7 +2290,10 @@ export default function NegotiationCentral() {
                   </div>
                   )}
                 </div>
-                  </details>
+                  </details></>
+                  ) : (
+                  <div className="px-3 py-2 bg-white dark:bg-card border border-slate-200 border-l-4 border-l-indigo-500 rounded-xl text-[11px] font-semibold text-slate-600 shrink-0">Os itens comissionáveis aparecem aqui depois que o orçamento ou o pedido de venda for carregado.</div>
+                  )}
               </div>
 
                 {/* LEFT PANEL: ACOMPANHAMENTO & LINHA DO TEMPO (7 SPANS, LEFT SIDE - AGENDOR CRM STYLE) */}
