@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { Pencil } from 'lucide-react';
 import { encurtarLinkArquivo } from '../../lib/linkArquivoCurto';
 import { historicoComObservacao, ROTULO_OBSERVACAO_PARCEIRO } from '../../lib/observacaoParceiro';
 import { motion, AnimatePresence, useDragControls } from 'motion/react';
@@ -124,36 +125,64 @@ export default function NegotiationCentral() {
   const dragControls = useDragControls();
   const [activeTab, setActiveTab] = useState<'commercial' | 'timeline'>('commercial');
   const [fixingValue, setFixingValue] = useState<string | null>(null);
-  // Troca da máquina do cliente (ele indicou uma e comprou outra): fica no histórico com quem trocou
-  const [editandoMaquina, setEditandoMaquina] = useState<string | null>(null);
-  const [salvandoMaquina, setSalvandoMaquina] = useState(false);
-  const salvarMaquina = async () => {
+  // Edição dos dados da indicação (nome, telefone, cidade, e-mail, máquina e itens). Cada mudança vai para o
+  // histórico com quem fez, porque a vendedora ajusta depois de conversar com o cliente.
+  const [editando, setEditando] = useState<null | { nome: string; telefone: string; cidade: string; email: string; maquina: string; itens: { product_name: string; quantity: number; orig?: any }[] }>(null);
+  const [salvandoEdicao, setSalvandoEdicao] = useState(false);
+  const abrirEdicao = () => {
     const ind: any = activeIndication;
-    const nova = (editandoMaquina || '').trim();
-    if (!ind || !nova) { toast.error('Escreva a máquina.'); return; }
-    const antiga = String(ind.base_machine || '').trim();
-    if (nova === antiga) { setEditandoMaquina(null); return; }
-    setSalvandoMaquina(true);
+    if (!ind) return;
+    setEditando({
+      nome: String(ind.client_person_name || ind.client_name || ''),
+      telefone: String(ind.client_phone || ''),
+      cidade: String(ind.client_location || ''),
+      email: String(ind.client_email || ''),
+      maquina: String(ind.base_machine || ''),
+      itens: (Array.isArray(ind.items) ? ind.items : []).map((it: any) => ({ product_name: String(it.product_name || it.name || ''), quantity: Number(it.quantity) || 1, orig: it })),
+    });
+  };
+  const salvarEdicao = async () => {
+    const ind: any = activeIndication;
+    if (!ind || !editando) return;
+    const nome = editando.nome.trim();
+    if (!nome) { toast.error('O nome não pode ficar vazio.'); return; }
+    const itensNovos = editando.itens
+      .map(i => ({ ...(i.orig || {}), product_name: i.product_name.trim(), quantity: Math.max(1, Number(i.quantity) || 1) }))
+      .filter(i => i.product_name);
+    const campoNome = ind.client_person_name ? 'client_person_name' : 'client_name';
+    const mudancas: string[] = [];
+    const upd: any = {};
+    const comp = (rotulo: string, antes: any, depois: string, campo: string) => {
+      const a = String(antes || '').trim();
+      if (a !== depois.trim()) { mudancas.push(`${rotulo}: "${a || 'vazio'}" para "${depois.trim() || 'vazio'}"`); upd[campo] = depois.trim(); }
+    };
+    comp('Nome', ind[campoNome], nome, campoNome);
+    comp('Telefone', ind.client_phone, editando.telefone, 'client_phone');
+    comp('Cidade', ind.client_location, editando.cidade, 'client_location');
+    comp('E-mail', ind.client_email, editando.email, 'client_email');
+    comp('Máquina', ind.base_machine, editando.maquina, 'base_machine');
+    const txt = (arr: any[]) => arr.map(i => `${i.quantity || 1}x ${i.product_name || i.name}`).join(', ') || 'nenhum';
+    const antesItens = Array.isArray(ind.items) ? ind.items : [];
+    if (txt(antesItens) !== txt(itensNovos)) { mudancas.push(`Equipamentos: ${txt(antesItens)} para ${txt(itensNovos)}`); upd.items = itensNovos; }
+    if (mudancas.length === 0) { setEditando(null); return; }
+    setSalvandoEdicao(true);
     try {
       const entrada = {
         id: Math.random().toString(36).substring(2, 11),
         type: 'status_change',
         author_name: profile?.name || user?.displayName || 'Usuário',
+        author_uid: user?.uid,
         created_at: new Date().toISOString(),
-        content: `Máquina do cliente alterada de "${antiga || 'não informada'}" para "${nova}".`,
+        content: `Dados da indicação alterados. ${mudancas.join('. ')}.`,
       };
-      await updateDoc(doc(db, 'indications', ind.id), {
-        base_machine: nova,
-        updated_at: new Date().toISOString(),
-        negotiation_history: arrayUnion(entrada),
-      });
-      refreshIndication({ ...ind, base_machine: nova, negotiation_history: [...(ind.negotiation_history || []), entrada] } as any);
-      setEditandoMaquina(null);
-      toast.success('Máquina atualizada e registrada no histórico.');
+      await updateDoc(doc(db, 'indications', ind.id), { ...upd, updated_at: new Date().toISOString(), negotiation_history: arrayUnion(entrada) });
+      refreshIndication({ ...ind, ...upd, negotiation_history: [...(ind.negotiation_history || []), entrada] } as any);
+      setEditando(null);
+      toast.success('Dados atualizados e registrados no histórico.');
     } catch (e: any) {
       toast.error('Não consegui salvar: ' + (e?.message || e));
     } finally {
-      setSalvandoMaquina(false);
+      setSalvandoEdicao(false);
     }
   };
   const [loading, setLoading] = useState(false);
@@ -1488,26 +1517,10 @@ export default function NegotiationCentral() {
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-muted-foreground min-w-0">
                     <span className="truncate max-w-full">Indicador: <b className="font-semibold text-amber-600 dark:text-amber-400">{indicatorDisplayName}</b></span>
                     <span className="truncate max-w-full">Consultor: <b className="font-semibold text-slate-700 dark:text-slate-200">{consultantDisplayName}</b></span>
-                    {editandoMaquina !== null ? (
-                      <span className="flex items-center gap-1 max-w-full">
-                        <input
-                          autoFocus
-                          value={editandoMaquina}
-                          onChange={e => setEditandoMaquina(e.target.value)}
-                          onKeyDown={e => { if (e.key === 'Enter') salvarMaquina(); if (e.key === 'Escape') setEditandoMaquina(null); }}
-                          placeholder="Ex: Escavadeira CAT 320"
-                          className="h-8 min-w-[160px] rounded-md border border-slate-300 bg-white px-2 text-[12px] font-semibold text-slate-800"
-                        />
-                        <button type="button" disabled={salvandoMaquina} onClick={salvarMaquina} className="h-8 px-2.5 rounded-md bg-emerald-600 text-white text-[11px] font-bold disabled:opacity-60">Salvar</button>
-                        <button type="button" onClick={() => setEditandoMaquina(null)} className="h-8 px-2 rounded-md border border-slate-300 bg-white text-[11px] font-bold text-slate-600">Cancelar</button>
-                      </span>
-                    ) : (
-                      <span className="flex items-center gap-1 truncate max-w-full">
-                        <span className="truncate">Máquina: <b className="font-semibold text-slate-700 dark:text-slate-200">{activeIndication?.base_machine || 'não informada'}</b></span>
-                        {((canInteract) || (activeIndication?.external_seller_uid === user?.uid && activeIndication?.status === 'pending')) && (
-                          <button type="button" onClick={() => setEditandoMaquina(String(activeIndication?.base_machine || ''))} className="shrink-0 h-6 px-2 rounded-md border border-slate-300 bg-white text-[10px] font-bold text-slate-600">Trocar</button>
-                        )}
-                      </span>
+                    <span className="truncate max-w-full">Máquina: <b className="font-semibold text-slate-700 dark:text-slate-200">{activeIndication?.base_machine || 'não informada'}</b></span>
+                    {activeIndication?.client_phone && <span className="truncate max-w-full">Tel: <b className="font-semibold text-slate-700 dark:text-slate-200">{activeIndication.client_phone}</b></span>}
+                    {((canInteract) || (activeIndication?.external_seller_uid === user?.uid && activeIndication?.status === 'pending')) && (
+                      <button type="button" onClick={abrirEdicao} className="shrink-0 h-8 px-3 rounded-md border border-slate-300 bg-white text-[11px] font-bold text-slate-700 flex items-center gap-1"><Pencil className="h-3 w-3" /> Editar dados</button>
                     )}
                     {false && <span className="truncate max-w-full" title={equipmentRequestedText}>Equipamento: <b className="font-semibold text-slate-700 dark:text-slate-200">{equipmentRequestedText}</b></span>}
                     <span className="flex items-center gap-0.5 truncate max-w-full" title={activeIndication.client_location}><MapPin className="h-3 w-3 shrink-0" />{activeIndication.client_location || 'Local não indicado'}</span>
@@ -1524,6 +1537,40 @@ export default function NegotiationCentral() {
                 </div>
               );
             })()}
+
+            {editando && (
+              <Dialog open onOpenChange={(o) => { if (!o) setEditando(null); }}>
+                <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
+                  <DialogHeader><DialogTitle>Editar dados da indicação</DialogTitle></DialogHeader>
+                  <div className="space-y-3 text-sm">
+                    {([['Nome do cliente','nome'],['Telefone','telefone'],['Cidade (ex: Nova Itaverava - SC)','cidade'],['E-mail','email'],['Máquina do cliente','maquina']] as const).map(([rotulo, chave]) => (
+                      <label key={chave} className="block">
+                        <span className="text-[11px] font-bold uppercase text-slate-500">{rotulo}</span>
+                        <input value={(editando as any)[chave]} onChange={e => setEditando({ ...editando, [chave]: e.target.value } as any)} className="mt-1 w-full h-10 rounded-md border border-slate-300 bg-white px-2 text-sm text-slate-900" />
+                      </label>
+                    ))}
+                    <div>
+                      <span className="text-[11px] font-bold uppercase text-slate-500">Equipamentos</span>
+                      <div className="mt-1 space-y-2">
+                        {editando.itens.map((it, idx) => (
+                          <div key={idx} className="flex items-center gap-2">
+                            <input type="number" min={1} value={it.quantity} onChange={e => setEditando({ ...editando, itens: editando.itens.map((x, k) => k === idx ? { ...x, quantity: Number(e.target.value) } : x) })} className="h-10 w-14 rounded-md border border-slate-300 bg-white px-2 text-sm text-slate-900" />
+                            <input value={it.product_name} onChange={e => setEditando({ ...editando, itens: editando.itens.map((x, k) => k === idx ? { ...x, product_name: e.target.value } : x) })} className="h-10 flex-1 min-w-0 rounded-md border border-slate-300 bg-white px-2 text-sm text-slate-900" />
+                            <button type="button" onClick={() => setEditando({ ...editando, itens: editando.itens.filter((_, k) => k !== idx) })} className="h-10 px-3 rounded-md border border-red-200 bg-red-50 text-red-600 text-xs font-bold">Tirar</button>
+                          </div>
+                        ))}
+                        <button type="button" onClick={() => setEditando({ ...editando, itens: [...editando.itens, { product_name: '', quantity: 1 }] })} className="h-9 px-3 rounded-md border border-slate-300 bg-white text-xs font-bold text-slate-700">+ Adicionar equipamento</button>
+                      </div>
+                      <p className="mt-2 text-[11px] text-slate-500">Isso muda o que o cliente quer. A planilha de produtos comissionáveis e os valores do pedido não mudam aqui.</p>
+                    </div>
+                  </div>
+                  <DialogFooter className="gap-2">
+                    <Button variant="outline" onClick={() => setEditando(null)}>Cancelar</Button>
+                    <Button disabled={salvandoEdicao} onClick={salvarEdicao}>{salvandoEdicao ? 'Salvando...' : 'Salvar'}</Button>
+                  </DialogFooter>
+                </DialogContent>
+              </Dialog>
+            )}
 
             {/* Content Area */}
             <div className="flex-1 overflow-y-auto lg:overflow-hidden bg-slate-200/80 dark:bg-slate-950 p-3 lg:p-6 flex flex-col gap-4 touch-pan-y overscroll-contain">
