@@ -1556,9 +1556,9 @@ export default function NegotiationCentral() {
             })()}
 
             {editando && (
-              <Dialog open onOpenChange={(o) => { if (!o) setEditando(null); }}>
-                <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
-                  <DialogHeader><DialogTitle>Editar dados da indicação</DialogTitle></DialogHeader>
+              <div className="fixed inset-0 z-[400] flex items-center justify-center bg-slate-900/60 p-3" onClick={() => setEditando(null)}>
+                <div className="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl bg-white p-4 shadow-2xl space-y-3" onClick={e => e.stopPropagation()}>
+                  <h3 className="text-base font-bold text-slate-900">Editar dados da indicação</h3>
                   <div className="space-y-3 text-sm">
                     {([['Nome do cliente','nome'],['Telefone','telefone'],['Cidade (ex: Nova Itaverava - SC)','cidade'],['E-mail','email'],['Máquina do cliente','maquina']] as const).map(([rotulo, chave]) => (
                       <label key={chave} className="block">
@@ -1581,12 +1581,12 @@ export default function NegotiationCentral() {
                       <p className="mt-2 text-[11px] text-slate-500">Isso muda o que o cliente quer. A planilha de produtos comissionáveis e os valores do pedido não mudam aqui.</p>
                     </div>
                   </div>
-                  <DialogFooter className="gap-2">
+                  <div className="flex justify-end gap-2 pt-1">
                     <Button variant="outline" onClick={() => setEditando(null)}>Cancelar</Button>
                     <Button disabled={salvandoEdicao} onClick={salvarEdicao}>{salvandoEdicao ? 'Salvando...' : 'Salvar'}</Button>
-                  </DialogFooter>
-                </DialogContent>
-              </Dialog>
+                  </div>
+                </div>
+              </div>
             )}
 
             {/* Content Area */}
