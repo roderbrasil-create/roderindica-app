@@ -1456,15 +1456,25 @@ export default function NegotiationCentral() {
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-muted-foreground min-w-0">
                     <span className="truncate max-w-full">Indicador: <b className="font-semibold text-amber-600 dark:text-amber-400">{indicatorDisplayName}</b></span>
                     <span className="truncate max-w-full">Consultor: <b className="font-semibold text-slate-700 dark:text-slate-200">{consultantDisplayName}</b></span>
-                    <span className="truncate max-w-full" title={equipmentRequestedText}>Equipamento: <b className="font-semibold text-slate-700 dark:text-slate-200">{equipmentRequestedText}</b></span>
+                    {activeIndication?.base_machine && <span className="truncate max-w-full">Máquina: <b className="font-semibold text-slate-700 dark:text-slate-200">{activeIndication.base_machine}</b></span>}
+                    {!activeIndication?.base_machine && <span className="truncate max-w-full" title={equipmentRequestedText}>Equipamento: <b className="font-semibold text-slate-700 dark:text-slate-200">{equipmentRequestedText}</b></span>}
                     <span className="flex items-center gap-0.5 truncate max-w-full" title={activeIndication.client_location}><MapPin className="h-3 w-3 shrink-0" />{activeIndication.client_location || 'Local não indicado'}</span>
                   </div>
+                  {Array.isArray(activeIndication?.items) && activeIndication.items.length > 0 && (
+                    <div className="flex flex-wrap items-center gap-1 pt-0.5">
+                      {activeIndication.items.map((it: any, idx: number) => (
+                        <span key={idx} className="text-[10px] font-bold bg-primary/5 text-primary border border-primary/20 px-1.5 py-0.5 rounded uppercase">
+                          {it.quantity || 1}x {it.product_name || it.name}
+                        </span>
+                      ))}
+                    </div>
+                  )}
                 </div>
               );
             })()}
 
             {/* Content Area */}
-            <div className="flex-1 overflow-y-auto lg:overflow-hidden bg-slate-50/10 p-3 lg:p-6 flex flex-col gap-4 touch-pan-y overscroll-contain">
+            <div className="flex-1 overflow-y-auto lg:overflow-hidden bg-slate-200/80 dark:bg-slate-950 p-3 lg:p-6 flex flex-col gap-4 touch-pan-y overscroll-contain">
             
             {isSold && (
               <div className="bg-emerald-50 border border-emerald-200 dark:bg-emerald-950/20 dark:border-emerald-900/30 rounded-lg px-3 py-2 flex items-center gap-2 shrink-0">
@@ -1526,7 +1536,7 @@ export default function NegotiationCentral() {
                     const money = (v: string) => v && Number(v) > 0 ? maskCurrency(Number(v)) : '';
                     const saleLooksWrong = isSold && Number(saleValue) > 0 && Number(grossBudgetValue) > 0 && Number(saleValue) * 20 < Number(grossBudgetValue);
                     return (
-                      <div className="p-3 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm shrink-0 grid gap-2 text-[12px]">
+                      <div className="p-3 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 border-l-4 border-l-sky-500 dark:border-slate-800 shadow-sm shrink-0 grid gap-2 text-[12px]">
                         <div className="flex items-start gap-2">
                           <FileText className="h-4 w-4 text-orange-500 shrink-0 mt-0.5" />
                           <div className="min-w-0 flex-1">
@@ -1572,7 +1582,7 @@ export default function NegotiationCentral() {
                       </div>
                     );
                   })() : (
-                  <div className="relative space-y-3 p-3 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm shrink-0">
+                  <div className="relative space-y-3 p-3 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 border-l-4 border-l-sky-500 dark:border-slate-800 shadow-sm shrink-0">
                     {(readingBudget || readingBudgetFile) && (
                       <div className="absolute inset-0 bg-white/80 dark:bg-slate-950/80 backdrop-blur-[2px] z-20 flex flex-col items-center justify-center rounded-xl">
                         <div className="w-48 h-2 bg-muted rounded-full overflow-hidden mb-3">
@@ -1731,7 +1741,7 @@ export default function NegotiationCentral() {
                   )}
 
                   {/* Resumo Financeiro & Comissão do Indicador */}
-                  <div className="p-3 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 flex flex-col gap-2 justify-center shadow-sm shrink-0">
+                  <div className="p-3 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 border-l-4 border-l-emerald-500 dark:border-slate-800 flex flex-col gap-2 justify-center shadow-sm shrink-0">
                     <div className="grid grid-cols-2 gap-4">
                       {/* Left: Commissionable Total */}
                       <div className="border-r border-slate-100 pr-2">
@@ -1872,7 +1882,7 @@ export default function NegotiationCentral() {
 
                   {/* Planilha de Produtos Comissionáveis (recolhível) */}
                   <details className="group shrink-0 w-full" open={!isMobile}>
-                  <summary className="cursor-pointer list-none flex items-center justify-between px-3 py-2 bg-white dark:bg-card border border-slate-200 dark:border-slate-800 rounded-xl text-[11px] font-bold uppercase text-slate-600 dark:text-slate-300 group-open:rounded-b-none">
+                  <summary className="cursor-pointer list-none flex items-center justify-between px-3 py-2 bg-white dark:bg-card border border-slate-200 border-l-4 border-l-indigo-500 dark:border-slate-800 rounded-xl text-[11px] font-bold uppercase text-slate-600 dark:text-slate-300 group-open:rounded-b-none">
                     <span>Itens do pedido ({commissionedProducts.length})</span>
                     <span className="text-primary normal-case">{maskCurrency(Number(totalCommissionable))} comissionável <ChevronDown className="inline h-3.5 w-3.5 transition-transform group-open:rotate-180" /></span>
                   </summary>
@@ -2175,7 +2185,7 @@ export default function NegotiationCentral() {
                 )}>
                 {/* On Mobile & Desktop: Novo Acompanhamento Form goes at top of right panel */}
                 <div className="w-full flex flex-col gap-3 shrink-0">
-                  <div className="p-3 bg-primary/5 rounded-xl border border-primary/10 space-y-2">
+                  <div className="p-3 bg-orange-50 dark:bg-orange-950/20 rounded-xl border border-orange-200 border-l-4 border-l-orange-500 shadow-sm space-y-2">
                     {!canInteract ? (
                       <p className="text-[11px] text-muted-foreground leading-snug flex items-center gap-1.5"><Info className="h-3.5 w-3.5 text-orange-500 shrink-0" /> Você acompanha esta negociação. As anotações são feitas pela equipe Roder.</p>
                     ) : (
@@ -2275,7 +2285,7 @@ export default function NegotiationCentral() {
 
                 {/* Timeline List (Linha do Tempo de Atendimento) */}
                 <div className="w-full flex-1 flex flex-col gap-4 shrink-0 min-h-[300px]">
-                  <div className="flex flex-col h-auto lg:h-full bg-card border border-border rounded-2xl overflow-hidden shadow-sm">
+                  <div className="flex flex-col h-auto lg:h-full bg-card border border-border border-l-4 border-l-slate-500 rounded-2xl overflow-hidden shadow-sm">
                     <div className="bg-muted/50 px-4 py-2.5 border-b border-border flex flex-wrap items-center justify-between gap-2 shrink-0">
                       <div className="flex items-center gap-2">
                         <History className="h-4 w-4 text-primary" />
